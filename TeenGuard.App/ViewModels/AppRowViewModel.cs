@@ -2,13 +2,17 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using TeenGuard.Core.Models;
+using TeenGuard.Core.Rules;
 
 namespace TeenGuard.App.ViewModels;
 
 public sealed class AppRowViewModel : ObservableObject
 {
     private int _limitMinutes;
+
     private bool _manualBlocked;
+
+    private bool _controlEnabled = true;
 
     public string Name { get; }
 
@@ -22,9 +26,10 @@ public sealed class AppRowViewModel : ObservableObject
 
     public int UsedMinutes { get; }
 
-    public string Initial => Name.Length > 0
-        ? Name[..1].ToUpperInvariant()
-        : "?";
+    public string Initial =>
+        Name.Length > 0
+            ? Name[..1].ToUpperInvariant()
+            : "?";
 
     public int[] LimitOptions { get; } =
     [
@@ -41,12 +46,14 @@ public sealed class AppRowViewModel : ObservableObject
         480
     ];
 
+    // ==================== RULE SETTINGS ====================
+
     public int LimitMinutes
     {
         get => _limitMinutes;
         set
         {
-            if (value <= 0)
+            if (value <= 0 || value > 1440)
                 return;
 
             if (SetProperty(ref _limitMinutes, value))
@@ -64,20 +71,46 @@ public sealed class AppRowViewModel : ObservableObject
         }
     }
 
+    public bool ControlEnabled
+    {
+        get => _controlEnabled;
+        private set
+        {
+            if (SetProperty(ref _controlEnabled, value))
+                RefreshState();
+        }
+    }
+
+    // ==================== RULE ENGINE ====================
+
+    public AppRule Rule => new(
+        IsEnabled: ControlEnabled,
+        IsManuallyBlocked: ManualBlocked,
+        DailyLimit: TimeSpan.FromMinutes(LimitMinutes));
+
+    public RuleDecision Decision =>
+        RuleEngine.Evaluate(
+            Rule,
+            TimeSpan.FromMinutes(UsedMinutes),
+            TimeOnly.FromDateTime(DateTime.Now));
+
+    public bool IsBlocked =>
+        Decision.IsBlocked;
+
     public bool IsLimitReached =>
         UsedMinutes >= LimitMinutes;
 
-    public bool IsBlocked =>
-        ManualBlocked || IsLimitReached;
-
     public int RemainingMinutes =>
-        Math.Max(0, LimitMinutes - UsedMinutes);
+        (int)Math.Ceiling(
+            Decision.RemainingTime.TotalMinutes);
 
     public double UsagePercent =>
         Math.Clamp(
             UsedMinutes * 100.0 / LimitMinutes,
             0,
             100);
+
+    // ==================== UI STATE ====================
 
     public string UsageText =>
         $"{UsedMinutes} / {LimitMinutes} мин.";
@@ -86,18 +119,45 @@ public sealed class AppRowViewModel : ObservableObject
         $"Осталось: {RemainingMinutes} мин.";
 
     public string StatusText =>
-        ManualBlocked
-            ? "Блокировка настроена"
-            : IsLimitReached
-                ? "Лимит исчерпан"
-                : "Доступ разрешён";
+        Decision.Reason switch
+        {
+            RuleReason.ControlDisabled =>
+                "Контроль отключён",
+
+            RuleReason.ManualBlock =>
+                "Правило: ручной запрет",
+
+            RuleReason.ScheduleBlock =>
+                "Правило: запрет по расписанию",
+
+            RuleReason.DailyLimitReached =>
+                "Правило: лимит исчерпан",
+
+            _ => "Правило: разрешить"
+        };
+
+    public string DecisionCode =>
+        Decision.IsBlocked
+            ? "DENY"
+            : "ALLOW";
 
     public string BlockButtonText =>
         ManualBlocked
             ? "Снять блокировку"
             : "Блокировать";
 
+    public string ControlButtonText =>
+        ControlEnabled
+            ? "Контроль: включён"
+            : "Контроль: отключён";
+
+    // ==================== COMMANDS ====================
+
     public ICommand ToggleBlockCommand { get; }
+
+    public ICommand ToggleControlCommand { get; }
+
+    // ==================== CONSTRUCTOR ====================
 
     public AppRowViewModel(
         AppUsageSnapshot snapshot,
@@ -117,16 +177,24 @@ public sealed class AppRowViewModel : ObservableObject
             0,
             snapshot.UsedMinutes);
 
-        _limitMinutes = Math.Max(
+        _limitMinutes = Math.Clamp(
+            snapshot.LimitMinutes,
             1,
-            snapshot.LimitMinutes);
+            1440);
 
         ToggleBlockCommand = new RelayCommand(
             () => ManualBlocked = !ManualBlocked);
+
+        ToggleControlCommand = new RelayCommand(
+            () => ControlEnabled = !ControlEnabled);
     }
+
+    // ==================== REFRESH ====================
 
     private void RefreshState()
     {
+        OnPropertyChanged(nameof(Rule));
+        OnPropertyChanged(nameof(Decision));
         OnPropertyChanged(nameof(IsLimitReached));
         OnPropertyChanged(nameof(IsBlocked));
         OnPropertyChanged(nameof(RemainingMinutes));
@@ -134,6 +202,8 @@ public sealed class AppRowViewModel : ObservableObject
         OnPropertyChanged(nameof(UsageText));
         OnPropertyChanged(nameof(RemainingText));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(DecisionCode));
         OnPropertyChanged(nameof(BlockButtonText));
+        OnPropertyChanged(nameof(ControlButtonText));
     }
 }

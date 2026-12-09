@@ -18,7 +18,7 @@ public sealed class MainViewModel : ObservableObject
 
     public ICollectionView ApplicationsView { get; }
 
-    public string Version => "v0.2.0";
+    public string Version => "v0.3.0";
 
     public string SearchText
     {
