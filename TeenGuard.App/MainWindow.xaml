@@ -1,0 +1,630 @@
+﻿<Window x:Class="TeenGuard.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TEENGUARD"
+        Width="1280"
+        Height="850"
+        MinWidth="1000"
+        MinHeight="650"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource MainFont}"
+        FontSize="13"
+        Foreground="{StaticResource TextBrush}"
+        Background="{StaticResource Honeydew}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="235"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ==================== SIDEBAR ==================== -->
+
+        <Border Grid.Column="0"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="18">
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- LOGO -->
+
+                <StackPanel Grid.Row="0"
+                            Margin="0,8,0,30"
+                            HorizontalAlignment="Center">
+
+                    <Viewbox Width="56" Height="64">
+
+                        <Canvas Width="64" Height="72">
+
+                            <Path Fill="{StaticResource BlushedBrick}"
+                                  Data="M32,2 L60,14 L60,36
+                                        C60,53 46,64 32,70
+                                        C18,64 4,53 4,36
+                                        L4,14 Z"/>
+
+                            <Path Fill="{StaticResource CottonCandy}"
+                                  Data="M32,11 L51,20 L51,36
+                                        C51,47 43,56 32,61
+                                        C21,56 13,47 13,36
+                                        L13,20 Z"/>
+
+                            <Path Data="M20,35 L28,43 L44,27"
+                                  Stroke="{StaticResource TeaGreen}"
+                                  StrokeThickness="6"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"/>
+
+                        </Canvas>
+                    </Viewbox>
+
+                    <TextBlock Text="TEENGUARD"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,12,0,3"/>
+
+                    <TextBlock Text="SMART FAMILY CONTROL"
+                               FontSize="10"
+                               Foreground="{StaticResource MutedBrush}"
+                               HorizontalAlignment="Center"/>
+
+                </StackPanel>
+
+                <!-- NAVIGATION -->
+
+                <StackPanel Grid.Row="1">
+
+                    <TextBlock Text="УПРАВЛЕНИЕ"
+                               Style="{StaticResource MutedText}"
+                               Margin="12,0,0,10"/>
+
+                    <Button Content="Обзор"
+                            Style="{StaticResource NavigationButton}"
+                            Background="{StaticResource BlushPop}"/>
+
+                    <Button Content="Приложения"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <Button Content="Расписание"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <Button Content="Статистика"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <Button Content="Журнал событий"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <TextBlock Text="СИСТЕМА"
+                               Style="{StaticResource MutedText}"
+                               Margin="12,28,0,10"/>
+
+                    <Button Content="Профили"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <Button Content="Защита"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                    <Button Content="Настройки"
+                            Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"/>
+
+                </StackPanel>
+
+                <!-- SIDEBAR FOOTER -->
+
+                <StackPanel Grid.Row="2">
+
+                    <Border Background="{StaticResource Honeydew}"
+                            CornerRadius="12"
+                            Padding="14">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Windows Edition"
+                                       FontWeight="SemiBold"/>
+
+                            <TextBlock Text="{Binding Version}"
+                                       Style="{StaticResource MutedText}"
+                                       Margin="0,5,0,0"/>
+
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Personal Family Control"
+                               Style="{StaticResource MutedText}"
+                               FontSize="11"
+                               HorizontalAlignment="Center"
+                               Margin="0,14,0,0"/>
+
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ==================== MAIN CONTENT ==================== -->
+
+        <ScrollViewer Grid.Column="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+
+            <StackPanel Margin="28">
+
+                <!-- HEADER -->
+
+                <Grid Margin="0,0,0,24">
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel>
+
+                        <TextBlock Text="Панель управления"
+                                   Style="{StaticResource HeadingText}"/>
+
+                        <TextBlock Text="Контроль приложений и экранного времени"
+                                   Style="{StaticResource MutedText}"
+                                   FontSize="13"
+                                   Margin="0,6,0,0"/>
+
+                    </StackPanel>
+
+                    <Border Grid.Column="1"
+                            Style="{StaticResource CardStyle}"
+                            Padding="15,10">
+
+                        <StackPanel Orientation="Horizontal">
+
+                            <Border Width="38"
+                                    Height="38"
+                                    CornerRadius="19"
+                                    Background="{StaticResource BlushPop}">
+
+                                <TextBlock Text="P"
+                                           FontSize="18"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+
+                            </Border>
+
+                            <StackPanel Margin="12,0,0,0"
+                                        VerticalAlignment="Center">
+
+                                <TextBlock Text="Parent"
+                                           FontWeight="SemiBold"/>
+
+                                <TextBlock Text="Демо-профиль"
+                                           Style="{StaticResource MutedText}"
+                                           Margin="0,3,0,0"/>
+
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- SYSTEM STATUS -->
+
+                <Border Background="{StaticResource TeaGreen}"
+                        CornerRadius="16"
+                        Padding="22"
+                        Margin="0,0,0,20">
+
+                    <Grid>
+
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+
+                            <TextBlock Text="TEENGUARD"
+                                       FontSize="22"
+                                       FontWeight="Bold"/>
+
+                            <TextBlock Text="Демонстрационный режим"
+                                       FontSize="15"
+                                       FontWeight="Medium"
+                                       Margin="0,6,0,0"/>
+
+                            <TextBlock Text="Служба контроля пока не подключена."
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"/>
+
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceBrush}"
+                                CornerRadius="20"
+                                Padding="14,8"
+                                VerticalAlignment="Center">
+
+                            <StackPanel Orientation="Horizontal">
+
+                                <Ellipse Width="9"
+                                         Height="9"
+                                         Fill="{StaticResource CottonCandy}"
+                                         VerticalAlignment="Center"
+                                         Margin="0,0,8,0"/>
+
+                                <TextBlock Text="DEMO MODE"
+                                           FontSize="11"
+                                           FontWeight="Bold"/>
+
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- SUMMARY -->
+
+                <Grid Margin="0,0,0,28">
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Style="{StaticResource CardStyle}"
+                            Margin="0,0,7,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Приложения"
+                                       Style="{StaticResource MutedText}"/>
+
+                            <TextBlock Text="{Binding Applications.Count}"
+                                       FontSize="27"
+                                       FontWeight="SemiBold"
+                                       Margin="0,9,0,4"/>
+
+                            <TextBlock Text="Тестовые записи"
+                                       Style="{StaticResource MutedText}"/>
+
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1"
+                            Style="{StaticResource CardStyle}"
+                            Margin="7,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Системная служба"
+                                       Style="{StaticResource MutedText}"/>
+
+                            <TextBlock Text="Offline"
+                                       FontSize="25"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource BlushedBrick}"
+                                       Margin="0,9,0,4"/>
+
+                            <TextBlock Text="Не установлена"
+                                       Style="{StaticResource MutedText}"/>
+
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2"
+                            Style="{StaticResource CardStyle}"
+                            Margin="7,0,0,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Защита"
+                                       Style="{StaticResource MutedText}"/>
+
+                            <TextBlock Text="Demo"
+                                       FontSize="25"
+                                       FontWeight="SemiBold"
+                                       Margin="0,9,0,4"/>
+
+                            <TextBlock Text="Правила не применяются"
+                                       Style="{StaticResource MutedText}"/>
+
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- APPLICATIONS HEADER -->
+
+                <Grid Margin="0,0,0,16">
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel>
+
+                        <TextBlock Text="Контроль приложений"
+                                   Style="{StaticResource SectionText}"/>
+
+                        <TextBlock Text="Управление индивидуальными лимитами"
+                                   Style="{StaticResource MutedText}"
+                                   Margin="0,5,0,0"/>
+
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Content="+ Добавить приложение"
+                            IsEnabled="False"
+                            VerticalAlignment="Center"
+                            ToolTip="Будет реализовано в P2"
+                            ToolTipService.ShowOnDisabled="True"/>
+
+                </Grid>
+
+                <!-- SEARCH -->
+
+                <Grid Margin="0,0,0,18">
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="Поиск:"
+                               FontWeight="Medium"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0"/>
+
+                    <TextBox Grid.Column="1"
+                             Text="{Binding SearchText,
+                                    UpdateSourceTrigger=PropertyChanged}"/>
+
+                </Grid>
+
+                <!-- APPLICATION LIST -->
+
+                <ItemsControl ItemsSource="{Binding ApplicationsView}">
+
+                    <ItemsControl.ItemTemplate>
+
+                        <DataTemplate>
+
+                            <Border Style="{StaticResource CardStyle}"
+                                    Margin="0,0,0,12">
+
+                                <StackPanel>
+
+                                    <!-- APP HEADER -->
+
+                                    <Grid>
+
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Width="50"
+                                                Height="50"
+                                                CornerRadius="13"
+                                                Background="{StaticResource BlushPop}">
+
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontSize="23"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="14,0,12,0"
+                                                    VerticalAlignment="Center">
+
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="17"
+                                                       FontWeight="SemiBold"/>
+
+                                            <TextBlock Text="{Binding Executable}"
+                                                       Style="{StaticResource MutedText}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,5,0,0"/>
+
+                                        </StackPanel>
+
+                                        <!-- STATUS BADGE -->
+
+                                        <Border Grid.Column="2"
+                                                CornerRadius="8"
+                                                Padding="12,7"
+                                                VerticalAlignment="Center">
+
+                                            <Border.Style>
+
+                                                <Style TargetType="Border">
+
+                                                    <Setter Property="Background"
+                                                            Value="{StaticResource TeaGreen}"/>
+
+                                                    <Style.Triggers>
+
+                                                        <DataTrigger Binding="{Binding IsBlocked}"
+                                                                     Value="True">
+
+                                                            <Setter Property="Background"
+                                                                    Value="{StaticResource BlushPop}"/>
+
+                                                        </DataTrigger>
+
+                                                    </Style.Triggers>
+                                                </Style>
+
+                                            </Border.Style>
+
+                                            <TextBlock Text="{Binding StatusText}"
+                                                       FontSize="12"
+                                                       FontWeight="Medium"/>
+
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- USAGE -->
+
+                                    <Grid Margin="0,18,0,8">
+
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Text="Использовано сегодня"
+                                                   Style="{StaticResource MutedText}"/>
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding UsageText}"
+                                                   FontWeight="SemiBold"/>
+
+                                    </Grid>
+
+                                    <ProgressBar Minimum="0"
+                                                 Maximum="100"
+                                                 Value="{Binding UsagePercent, Mode=OneWay}">
+
+                                        <ProgressBar.Style>
+
+                                            <Style TargetType="ProgressBar"
+                                                   BasedOn="{StaticResource {x:Type ProgressBar}}">
+
+                                                <Style.Triggers>
+
+                                                    <DataTrigger Binding="{Binding IsBlocked}"
+                                                                 Value="True">
+
+                                                        <Setter Property="Foreground"
+                                                                Value="{StaticResource BlushedBrick}"/>
+
+                                                    </DataTrigger>
+
+                                                </Style.Triggers>
+                                            </Style>
+
+                                        </ProgressBar.Style>
+
+                                    </ProgressBar>
+
+                                    <TextBlock Text="{Binding RemainingText}"
+                                               Style="{StaticResource MutedText}"
+                                               Margin="0,7,0,0"/>
+
+                                    <!-- APP SETTINGS -->
+
+                                    <Grid Margin="0,18,0,0">
+
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Text="Дневной лимит (мин.)"
+                                                   VerticalAlignment="Center"
+                                                   FontWeight="Medium"/>
+
+                                        <ComboBox Grid.Column="1"
+                                                  Width="100"
+                                                  ItemsSource="{Binding LimitOptions}"
+                                                  SelectedItem="{Binding LimitMinutes,
+                                                                 Mode=TwoWay}"
+                                                  Margin="0,0,10,0"/>
+
+                                        <Button Grid.Column="2"
+                                                MinWidth="145"
+                                                Content="{Binding BlockButtonText}"
+                                                Command="{Binding ToggleBlockCommand}">
+
+                                            <Button.Style>
+
+                                                <Style TargetType="Button"
+                                                       BasedOn="{StaticResource {x:Type Button}}">
+
+                                                    <Style.Triggers>
+
+                                                        <DataTrigger Binding="{Binding ManualBlocked}"
+                                                                     Value="True">
+
+                                                            <Setter Property="Background"
+                                                                    Value="{StaticResource TeaGreen}"/>
+
+                                                        </DataTrigger>
+
+                                                    </Style.Triggers>
+                                                </Style>
+
+                                            </Button.Style>
+                                        </Button>
+
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- EMPTY SEARCH -->
+
+                <TextBlock Text="Приложения не найдены."
+                           HorizontalAlignment="Center"
+                           Margin="0,20">
+
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock"
+                               BasedOn="{StaticResource MutedText}">
+
+                            <Setter Property="Visibility"
+                                    Value="Collapsed"/>
+
+                            <Style.Triggers>
+
+                                <DataTrigger Binding="{Binding ApplicationsView.IsEmpty}"
+                                             Value="True">
+
+                                    <Setter Property="Visibility"
+                                            Value="Visible"/>
+
+                                </DataTrigger>
+
+                            </Style.Triggers>
+
+                        </Style>
+                    </TextBlock.Style>
+
+                </TextBlock>
+
+                <!-- FOOTER -->
+
+                <TextBlock Text="TEENGUARD · P1 · Изменения действуют только в демонстрационном интерфейсе."
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center"
+                           Margin="0,15,0,5"/>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+
+</Window>

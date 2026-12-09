@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TeenGuard.App/TeenGuard.App.csproj" />
+  <Project Path="TeenGuard.Core/TeenGuard.Core.csproj" />
+</Solution>
