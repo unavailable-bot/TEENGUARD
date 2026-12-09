@@ -4,5 +4,7 @@ public sealed record AppUsageSnapshot(
     string Name,
     string Executable,
     int UsedMinutes,
-    int LimitMinutes
+    int LimitMinutes,
+    string FilePath = "",
+    string Publisher = ""
 );

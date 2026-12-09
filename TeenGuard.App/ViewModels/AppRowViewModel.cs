@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Input;
+using System.Windows.Media;
 using TeenGuard.Core.Models;
 
 namespace TeenGuard.App.ViewModels;
@@ -12,6 +13,12 @@ public sealed class AppRowViewModel : ObservableObject
     public string Name { get; }
 
     public string Executable { get; }
+
+    public string FilePath { get; }
+
+    public string Publisher { get; }
+
+    public ImageSource? Icon { get; }
 
     public int UsedMinutes { get; }
 
@@ -80,7 +87,7 @@ public sealed class AppRowViewModel : ObservableObject
 
     public string StatusText =>
         ManualBlocked
-            ? "Заблокировано вручную"
+            ? "Блокировка настроена"
             : IsLimitReached
                 ? "Лимит исчерпан"
                 : "Доступ разрешён";
@@ -92,13 +99,27 @@ public sealed class AppRowViewModel : ObservableObject
 
     public ICommand ToggleBlockCommand { get; }
 
-    public AppRowViewModel(AppUsageSnapshot snapshot)
+    public AppRowViewModel(
+        AppUsageSnapshot snapshot,
+        ImageSource? icon = null)
     {
         Name = snapshot.Name;
-        Executable = snapshot.Executable;
-        UsedMinutes = Math.Max(0, snapshot.UsedMinutes);
 
-        _limitMinutes = Math.Max(1, snapshot.LimitMinutes);
+        Executable = snapshot.Executable;
+
+        FilePath = snapshot.FilePath;
+
+        Publisher = snapshot.Publisher;
+
+        Icon = icon;
+
+        UsedMinutes = Math.Max(
+            0,
+            snapshot.UsedMinutes);
+
+        _limitMinutes = Math.Max(
+            1,
+            snapshot.LimitMinutes);
 
         ToggleBlockCommand = new RelayCommand(
             () => ManualBlocked = !ManualBlocked);
