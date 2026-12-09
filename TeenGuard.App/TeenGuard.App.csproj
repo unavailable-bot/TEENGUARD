@@ -8,4 +8,8 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\TeenGuard.Core\TeenGuard.Core.csproj" />
+  </ItemGroup>
+
 </Project>
