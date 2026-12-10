@@ -371,7 +371,8 @@ public partial class ProfilesWindow : Window
 
             if (response.Success &&
                 result.VerifiedProfile is ProfileInfo verified &&
-                !string.IsNullOrWhiteSpace(result.SessionToken))
+                (verified.Role == ProfileRole.Child ||
+                 !string.IsNullOrWhiteSpace(result.SessionToken)))
             {
                 SelectedSessionProfile = verified;
 
@@ -388,14 +389,14 @@ public partial class ProfilesWindow : Window
             if (response.Success &&
                 !string.IsNullOrWhiteSpace(result.RecoveryCode))
             {
-                MessageBox.Show(
-                    this,
-                    "Сохраните резервный ключ в безопасном месте.\n\n" +
-                    result.RecoveryCode +
-                    "\n\nПредыдущий резервный ключ больше не действует.",
-                    "TEENGUARD — Recovery Key",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                var recoveryWindow =
+                    new RecoveryKeyWindow(
+                        result.RecoveryCode)
+                    {
+                        Owner = this
+                    };
+
+                recoveryWindow.ShowDialog();
             }
         }
 

@@ -1,0 +1,62 @@
+﻿<Window x:Class="TeenGuard.App.Views.RecoveryKeyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TEENGUARD — Recovery Key"
+        Width="590"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource Honeydew}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource MainFont}">
+
+    <StackPanel Margin="24">
+
+        <TextBlock Text="Резервный ключ создан"
+                   Style="{StaticResource HeadingText}"
+                   FontSize="24"/>
+
+        <TextBlock Text="Сохраните ключ. Повторно посмотреть его нельзя."
+                   Style="{StaticResource MutedText}"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,20"/>
+
+        <Border Style="{StaticResource CardStyle}">
+
+            <StackPanel>
+
+                <TextBox x:Name="RecoveryKeyBox"
+                         IsReadOnly="True"
+                         FontFamily="Consolas"
+                         FontSize="16"
+                         TextWrapping="Wrap"
+                         MinHeight="70"
+                         VerticalContentAlignment="Center"/>
+
+                <Button x:Name="CopyButton"
+                        Content="Копировать резервный ключ"
+                        Click="CopyButton_Click"
+                        Margin="0,14,0,0"/>
+
+                <TextBlock x:Name="CopyStatusText"
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           Margin="0,10,0,0"/>
+
+            </StackPanel>
+
+        </Border>
+
+        <TextBlock Text="Предыдущий резервный ключ больше не действует."
+                   Foreground="{StaticResource BlushedBrick}"
+                   TextWrapping="Wrap"
+                   Margin="0,16,0,18"/>
+
+        <Button Content="Готово"
+                IsCancel="True"
+                Background="{StaticResource TeaGreen}"/>
+
+    </StackPanel>
+
+</Window>

@@ -185,14 +185,14 @@ public sealed partial class ProfileService
 
         if (profile.Info.Role == ProfileRole.Child)
         {
+            _sessions.RevokeAll();
+
             return Reply(
                 true,
-                "Вход выполнен.",
+                "Профиль Child выбран.",
                 state,
                 draftSaved,
-                profile.Info,
-                sessionToken:
-                    _sessions.Issue(profile.Info));
+                profile.Info);
         }
 
         var verification = VerifyPassword(

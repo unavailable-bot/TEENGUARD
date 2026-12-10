@@ -38,6 +38,8 @@ public partial class MainWindow : Window
 
     private ProfileInfo? _activeProfile;
 
+    private ProfileInfo? _childProfile;
+
     private bool _canEdit;
 
     public MainWindow()
@@ -63,6 +65,8 @@ public partial class MainWindow : Window
         object sender,
         RoutedEventArgs e)
     {
+        InitializeScreenTime();
+
         _statusTimer.Start();
 
         await RefreshServiceAsync();
@@ -73,6 +77,8 @@ public partial class MainWindow : Window
         EventArgs e)
     {
         _closed = true;
+
+        StopScreenTime();
 
         _statusTimer.Stop();
 
@@ -237,19 +243,16 @@ public partial class MainWindow : Window
     {
         string? token = _sessionToken;
 
-        if (string.IsNullOrEmpty(token))
-        {
-            ApplyActiveProfile(null);
-
-            return;
-        }
-
         ServiceResponse response =
             await _serviceClient.SendProfileAsync(
-                ProfileCommands.GetSession,
+                string.IsNullOrEmpty(token)
+                    ? ProfileCommands.List
+                    : ProfileCommands.GetSession,
 
-                new ProfileRequest(
-                    SessionToken: token));
+                string.IsNullOrEmpty(token)
+                    ? null
+                    : new ProfileRequest(
+                        SessionToken: token));
 
         if (_closed ||
             _profilesOpen ||
@@ -258,7 +261,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!response.Success ||
+        if (response.Profile is not null)
+        {
+            _childProfile =
+                response.Profile.Profiles
+                    .FirstOrDefault(p =>
+                        p.Role == ProfileRole.Child);
+        }
+
+        if (string.IsNullOrEmpty(token) ||
+            !response.Success ||
             response.Profile?.VerifiedProfile is null)
         {
             ClearSession();
@@ -271,8 +283,10 @@ public partial class MainWindow : Window
     }
 
     private void ApplyActiveProfile(
-        ProfileInfo? profile)
+    ProfileInfo? profile)
     {
+        profile ??= _childProfile;
+
         _activeProfile = profile;
 
         _canEdit =
@@ -282,7 +296,7 @@ public partial class MainWindow : Window
 
         ActiveProfileText.Text =
             profile?.Label
-            ?? "Гость · только просмотр";
+            ?? "Child · режим просмотра";
 
         ApplicationsNavButton.IsEnabled = _canEdit;
 
@@ -291,8 +305,7 @@ public partial class MainWindow : Window
         ApplicationCards.IsEnabled = _canEdit;
 
         LogoutButton.Visibility =
-            profile is not null
-
+            _canEdit
                 ? Visibility.Visible
                 : Visibility.Collapsed;
     }
@@ -404,20 +417,25 @@ public partial class MainWindow : Window
             bool? result = window.ShowDialog();
 
             if (result == true &&
-                window.SelectedSessionProfile is not null &&
-                !string.IsNullOrWhiteSpace(
-                    window.SelectedSessionToken))
+                window.SelectedSessionProfile
+                    is ProfileInfo selected)
             {
-                _sessionToken =
-                    window.SelectedSessionToken;
+                if (selected.Role == ProfileRole.Child)
+                {
+                    _childProfile = selected;
 
-                ApplyActiveProfile(null);
+                    ClearSession();
+                }
+                else
+                {
+                    _sessionToken =
+                        window.SelectedSessionToken;
+
+                    ApplyActiveProfile(null);
+                }
             }
             else
             {
-                // Revalidate the existing session
-                // after leaving the modal window.
-
                 ApplyActiveProfile(null);
             }
         }

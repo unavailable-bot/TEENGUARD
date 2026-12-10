@@ -1,0 +1,81 @@
+﻿<Window x:Class="TeenGuard.App.Views.TimeWarningWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TEENGUARD — Screen Time"
+        Width="380"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        FontFamily="{StaticResource MainFont}"
+        Foreground="{StaticResource TextBrush}">
+
+    <Border Background="{StaticResource Honeydew}"
+            BorderBrush="{StaticResource CottonCandy}"
+            BorderThickness="2"
+            CornerRadius="16"
+            Padding="18">
+
+        <StackPanel>
+
+            <StackPanel Orientation="Horizontal">
+
+                <Viewbox Width="24"
+                         Height="27">
+
+                    <Canvas Width="64" Height="72">
+
+                        <Path Fill="{StaticResource BlushedBrick}"
+                              Data="M32,2 L60,14 L60,36
+                                    C60,53 46,64 32,70
+                                    C18,64 4,53 4,36 L4,14 Z"/>
+
+                        <Path Data="M20,35 L28,43 L44,27"
+                              Stroke="{StaticResource TeaGreen}"
+                              StrokeThickness="6"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"/>
+
+                    </Canvas>
+
+                </Viewbox>
+
+                <TextBlock Text="TEENGUARD"
+                           FontWeight="Bold"
+                           FontSize="14"
+                           VerticalAlignment="Center"
+                           Margin="10,0,0,0"/>
+
+            </StackPanel>
+
+            <Border Background="{StaticResource BorderBrush}"
+                    Height="1"
+                    Margin="0,12,0,12"/>
+
+            <TextBlock x:Name="ApplicationNameText"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"/>
+
+            <TextBlock x:Name="RemainingTimeText"
+                       Foreground="{StaticResource BlushedBrick}"
+                       FontSize="25"
+                       FontWeight="Bold"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,12"/>
+
+            <TextBlock x:Name="WarningMessageText"
+                       TextWrapping="Wrap"
+                       FontSize="13"/>
+
+        </StackPanel>
+
+    </Border>
+
+</Window>
