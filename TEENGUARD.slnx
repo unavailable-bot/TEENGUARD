@@ -2,4 +2,5 @@
   <Project Path="TeenGuard.App/TeenGuard.App.csproj" />
   <Project Path="TeenGuard.Core.Tests/TeenGuard.Core.Tests.csproj" Id="bfcfa9c8-5bf0-4b4a-8f15-92548130a23e" />
   <Project Path="TeenGuard.Core/TeenGuard.Core.csproj" />
+  <Project Path="TeenGuard.Service/TeenGuard.Service.csproj" Id="b00be55c-ad43-4a14-b003-5cc2957df47c" />
 </Solution>

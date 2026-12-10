@@ -207,12 +207,14 @@
                             <StackPanel Margin="12,0,0,0"
                                         VerticalAlignment="Center">
 
-                                <TextBlock Text="Parent"
+                                <TextBlock Text="Режим разработки"
                                            FontWeight="SemiBold"/>
 
-                                <TextBlock Text="Демо-профиль"
+                                <TextBlock x:Name="SetupStateText"
+                                           Text="Настройка не завершена"
                                            Style="{StaticResource MutedText}"
-                                           Margin="0,3,0,0"/>
+                                           Margin="0,3,0,0"/>       
+
 
                             </StackPanel>
                         </StackPanel>
@@ -239,15 +241,24 @@
                                        FontSize="22"
                                        FontWeight="Bold"/>
 
-                            <TextBlock Text="Движок правил активен"
+                            <TextBlock x:Name="ConnectionTitle"
+                                       Text="Подключение к Worker..."
                                        FontSize="15"
                                        FontWeight="Medium"
                                        Margin="0,6,0,0"/>
 
-                            <TextBlock Text="Движок правил работает. Системное применение ограничений не подключено."
+                            <TextBlock x:Name="ConnectionDetails"
+                                       Text="Проверяем доступность TeenGuard.Service."
                                        Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,6,0,0"/>
+
+                            <Button x:Name="SetupButton"
+                                    Content="Первоначальная настройка"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,14,0,0"
+                                    IsEnabled="False"
+                                    Click="OpenInitialSetup_Click"/>
 
                         </StackPanel>
 
@@ -259,17 +270,20 @@
 
                             <StackPanel Orientation="Horizontal">
 
-                                <Ellipse Width="9"
+                                <Ellipse x:Name="ConnectionDot"
+                                         Width="9"
                                          Height="9"
-                                         Fill="{StaticResource CottonCandy}"
+                                         Fill="{StaticResource BlushedBrick}"
                                          VerticalAlignment="Center"
                                          Margin="0,0,8,0"/>
 
-                                <TextBlock Text="RULE ENGINE"
+                                <TextBlock x:Name="ConnectionBadge"
+                                           Text="CONNECTING"
                                            FontSize="11"
                                            FontWeight="Bold"/>
 
                             </StackPanel>
+
                         </Border>
                     </Grid>
                 </Border>
@@ -310,20 +324,23 @@
 
                         <StackPanel>
 
-                            <TextBlock Text="Системная служба"
+                            <TextBlock Text="Фоновая служба"
                                        Style="{StaticResource MutedText}"/>
 
-                            <TextBlock Text="Offline"
+                            <TextBlock x:Name="ServiceSummaryText"
+                                       Text="Offline"
                                        FontSize="25"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource BlushedBrick}"
                                        Margin="0,9,0,4"/>
 
-                            <TextBlock Text="Не установлена"
+                            <TextBlock Text="Development Worker"
                                        Style="{StaticResource MutedText}"/>
 
                         </StackPanel>
+
                     </Border>
+
 
                     <Border Grid.Column="2"
                             Style="{StaticResource CardStyle}"
@@ -753,7 +770,7 @@
 
                 <!-- FOOTER -->
 
-                <TextBlock Text="TEENGUARD · P3 · Решения движка. Системное применение не подключено."
+                <TextBlock Text="TEENGUARD · P4 · Worker и IPC. Авторизация и системное применение не подключены."
                            Style="{StaticResource MutedText}"
                            TextWrapping="Wrap"
                            HorizontalAlignment="Center"
