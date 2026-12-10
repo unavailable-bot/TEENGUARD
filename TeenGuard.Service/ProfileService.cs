@@ -3,9 +3,11 @@ using TeenGuard.Core.Security;
 
 namespace TeenGuard.Service;
 
-public sealed class ProfileService
+public sealed partial class ProfileService
 {
     private readonly ProfileStore _store;
+
+    private readonly SessionRegistry _sessions = new();
 
     public ProfileService(ProfileStore store)
     {
@@ -46,6 +48,18 @@ public sealed class ProfileService
                     request.Profile,
                     state,
                     draftSaved),
+
+            ProfileCommands.GetSession =>
+                GetSession(request.Profile, state, draftSaved),
+
+            ProfileCommands.Logout =>
+                Logout(request.Profile, state, draftSaved),
+
+            ProfileCommands.GenerateRecovery =>
+                GenerateRecovery(request.Profile, state, draftSaved),
+
+            ProfileCommands.RecoverOwner =>
+                RecoverOwner(request.Profile, state, draftSaved),
 
             _ => Reply(
                 false,
@@ -173,10 +187,12 @@ public sealed class ProfileService
         {
             return Reply(
                 true,
-                "Child не требует пароля.",
+                "Вход выполнен.",
                 state,
                 draftSaved,
-                profile.Info);
+                profile.Info,
+                sessionToken:
+                    _sessions.Issue(profile.Info));
         }
 
         var verification = VerifyPassword(
@@ -184,15 +200,25 @@ public sealed class ProfileService
             index,
             request.Password);
 
+        if (!verification.Success)
+        {
+            return Reply(
+                false,
+                verification.Message,
+                state,
+                draftSaved,
+                retryAfterSeconds:
+                    verification.RetryAfterSeconds);
+        }
+
         return Reply(
-            verification.Success,
-            verification.Message,
+            true,
+            "Вход выполнен.",
             state,
             draftSaved,
-            verification.Success
-                ? profile.Info
-                : null,
-            verification.RetryAfterSeconds);
+            profile.Info,
+            sessionToken:
+                _sessions.Issue(profile.Info));
     }
 
     // ==================== CREATE PARENT ====================
@@ -207,6 +233,19 @@ public sealed class ProfileService
             return Reply(
                 false,
                 "Профили не инициализированы.",
+                state,
+                draftSaved);
+        }
+
+        ProfileInfo? active =
+            ResolveSession(request, state);
+
+        if (active?.Role != ProfileRole.Owner ||
+            active.Id != request.ProfileId)
+        {
+            return Reply(
+                false,
+                "Требуется активная сессия Owner.",
                 state,
                 draftSaved);
         }
@@ -408,12 +447,14 @@ public sealed class ProfileService
     // ==================== IPC RESPONSE ====================
 
     private static ServiceResponse Reply(
-        bool success,
-        string message,
-        ProfileState? state,
-        bool draftSaved,
-        ProfileInfo? verified = null,
-        int retryAfterSeconds = 0)
+    bool success,
+    string message,
+    ProfileState? state,
+    bool draftSaved,
+    ProfileInfo? verified = null,
+    int retryAfterSeconds = 0,
+    string? sessionToken = null,
+    string? recoveryCode = null)
     {
         ProfileInfo[] profiles = state is null
 
@@ -435,6 +476,8 @@ public sealed class ProfileService
                 Initialized: state is not null,
                 Profiles: profiles,
                 VerifiedProfile: verified,
-                RetryAfterSeconds: retryAfterSeconds));
+                RetryAfterSeconds: retryAfterSeconds,
+                SessionToken: sessionToken,
+                RecoveryCode: recoveryCode));
     }
 }

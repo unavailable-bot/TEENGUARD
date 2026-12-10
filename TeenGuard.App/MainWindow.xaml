@@ -92,10 +92,12 @@
                             Style="{StaticResource NavigationButton}"
                             Background="{StaticResource BlushPop}"/>
 
-                    <Button Content="Приложения"
+                    <Button x:Name="ApplicationsNavButton"
+                            Content="Приложения"
                             Style="{StaticResource NavigationButton}"
+                            IsEnabled="False"
                             Click="AddApplication_Click"/>
-                    
+
                     <Button Content="Расписание"
                             Style="{StaticResource NavigationButton}"
                             IsEnabled="False"/>
@@ -207,7 +209,8 @@
                             <StackPanel Margin="12,0,0,0"
                                         VerticalAlignment="Center">
 
-                                <TextBlock Text="Режим разработки"
+                                <TextBlock x:Name="ActiveProfileText"
+                                           Text="Гость · только просмотр"
                                            FontWeight="SemiBold"/>
 
                                 <TextBlock x:Name="SetupStateText"
@@ -259,6 +262,14 @@
                                     Margin="0,14,0,0"
                                     IsEnabled="False"
                                     Click="OpenInitialSetup_Click"/>
+
+                            <Button x:Name="LogoutButton"
+                                    Content="Выйти из профиля"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,10,0,0"
+                                    Visibility="Collapsed"
+                                    Click="Logout_Click"/>
 
                         </StackPanel>
 
@@ -383,12 +394,14 @@
 
                     </StackPanel>
 
-                    <Button Grid.Column="1"
-                        Content="+ Добавить приложение"
-                        VerticalAlignment="Center"
-                        Click="AddApplication_Click"
-                        ToolTip="Открыть каталог приложений Windows"/>
-                    
+                    <Button x:Name="AddApplicationButton"
+                            Grid.Column="1"
+                            Content="+ Добавить приложение"
+                            IsEnabled="False"
+                            VerticalAlignment="Center"
+                            Click="AddApplication_Click"
+                            ToolTip="Требуется родительская авторизация"/>
+
                 </Grid>
 
                 <!-- SEARCH -->
@@ -413,7 +426,9 @@
 
                 <!-- APPLICATION LIST -->
 
-                <ItemsControl ItemsSource="{Binding ApplicationsView}">
+                <ItemsControl x:Name="ApplicationCards"
+                              IsEnabled="False"
+                              ItemsSource="{Binding ApplicationsView}">
 
                     <ItemsControl.ItemTemplate>
 
@@ -770,7 +785,7 @@
 
                 <!-- FOOTER -->
 
-                <TextBlock Text="TEENGUARD · P4 · Worker и IPC. Авторизация и системное применение не подключены."
+                <TextBlock Text="TEENGUARD · Alpha · Локальная авторизация. Системные ограничения не применяются."
                            Style="{StaticResource MutedText}"
                            TextWrapping="Wrap"
                            HorizontalAlignment="Center"

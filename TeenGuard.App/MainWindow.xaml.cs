@@ -34,6 +34,12 @@ public partial class MainWindow : Window
 
     private bool _profilesOpen;
 
+    private string? _sessionToken;
+
+    private ProfileInfo? _activeProfile;
+
+    private bool _canEdit;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -69,6 +75,10 @@ public partial class MainWindow : Window
         _closed = true;
 
         _statusTimer.Stop();
+
+        _sessionToken = null;
+
+        _activeProfile = null;
     }
 
     // ==================== SERVICE CONNECTION ====================
@@ -104,6 +114,11 @@ public partial class MainWindow : Window
             }
 
             ShowOnline(response.DraftSaved);
+
+            await RefreshActiveSessionAsync();
+
+            if (_closed || _profilesOpen)
+                return;
 
             if (!response.DraftSaved &&
                 offerSetup &&
@@ -166,6 +181,8 @@ public partial class MainWindow : Window
 
     private void ShowOffline()
     {
+        ClearSession();
+
         ConnectionTitle.Text =
             "TeenGuard.Service недоступен";
 
@@ -193,6 +210,8 @@ public partial class MainWindow : Window
 
     private void ShowConnectionError(string message)
     {
+        ClearSession();
+
         ConnectionTitle.Text =
             "Ошибка состояния Worker";
 
@@ -212,6 +231,113 @@ public partial class MainWindow : Window
             "Состояние неизвестно";
 
         SetupButton.IsEnabled = false;
+    }
+
+    private async Task RefreshActiveSessionAsync()
+    {
+        string? token = _sessionToken;
+
+        if (string.IsNullOrEmpty(token))
+        {
+            ApplyActiveProfile(null);
+
+            return;
+        }
+
+        ServiceResponse response =
+            await _serviceClient.SendProfileAsync(
+                ProfileCommands.GetSession,
+
+                new ProfileRequest(
+                    SessionToken: token));
+
+        if (_closed ||
+            _profilesOpen ||
+            _sessionToken != token)
+        {
+            return;
+        }
+
+        if (!response.Success ||
+            response.Profile?.VerifiedProfile is null)
+        {
+            ClearSession();
+
+            return;
+        }
+
+        ApplyActiveProfile(
+            response.Profile.VerifiedProfile);
+    }
+
+    private void ApplyActiveProfile(
+        ProfileInfo? profile)
+    {
+        _activeProfile = profile;
+
+        _canEdit =
+            profile?.Role is
+                ProfileRole.Owner or
+                ProfileRole.Parent;
+
+        ActiveProfileText.Text =
+            profile?.Label
+            ?? "Гость · только просмотр";
+
+        ApplicationsNavButton.IsEnabled = _canEdit;
+
+        AddApplicationButton.IsEnabled = _canEdit;
+
+        ApplicationCards.IsEnabled = _canEdit;
+
+        LogoutButton.Visibility =
+            profile is not null
+
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+    }
+
+    private void ClearSession()
+    {
+        _sessionToken = null;
+
+        ApplyActiveProfile(null);
+    }
+
+    private async void Logout_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        string? token = _sessionToken;
+
+        ClearSession();
+
+        if (string.IsNullOrEmpty(token))
+            return;
+
+        try
+        {
+            ServiceResponse response =
+                await _serviceClient.SendProfileAsync(
+                    ProfileCommands.Logout,
+
+                    new ProfileRequest(
+                        SessionToken: token));
+
+            if (!_closed && !response.Success)
+            {
+                ConnectionDetails.Text =
+                    "Локальный выход выполнен. " +
+                    "Worker не подтвердил завершение сессии.";
+            }
+        }
+        catch (Exception)
+        {
+            if (!_closed)
+            {
+                ShowOffline();
+            }
+        }
     }
 
     // ==================== INITIAL SETUP ====================
@@ -268,12 +394,32 @@ public partial class MainWindow : Window
         try
         {
             var window = new ProfilesWindow(
-                _serviceClient)
+                _serviceClient,
+                _sessionToken,
+                _activeProfile)
             {
                 Owner = this
             };
 
-            window.ShowDialog();
+            bool? result = window.ShowDialog();
+
+            if (result == true &&
+                window.SelectedSessionProfile is not null &&
+                !string.IsNullOrWhiteSpace(
+                    window.SelectedSessionToken))
+            {
+                _sessionToken =
+                    window.SelectedSessionToken;
+
+                ApplyActiveProfile(null);
+            }
+            else
+            {
+                // Revalidate the existing session
+                // after leaving the modal window.
+
+                ApplyActiveProfile(null);
+            }
         }
         finally
         {
@@ -290,12 +436,18 @@ public partial class MainWindow : Window
         object sender,
         RoutedEventArgs e)
     {
+        if (!_canEdit)
+            return;
+
         var window = new ApplicationCatalogWindow
         {
             Owner = this
         };
 
         if (window.ShowDialog() != true)
+            return;
+
+        if (!_canEdit)
             return;
 
         if (window.SelectedApplication is null)
@@ -321,6 +473,9 @@ public partial class MainWindow : Window
         object sender,
         RoutedEventArgs e)
     {
+        if (!_canEdit)
+            return;
+
         if (sender is not Button button)
             return;
 
@@ -339,6 +494,9 @@ public partial class MainWindow : Window
             MessageBoxResult.No);
 
         if (result != MessageBoxResult.Yes)
+            return;
+
+        if (!_canEdit)
             return;
 
         _viewModel.RemoveApplication(application);

@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Security.Cryptography;
+using System.Text.Json;
 using TeenGuard.Core.Contracts;
 using TeenGuard.Core.Security;
 
@@ -11,7 +12,9 @@ public sealed record StoredProfile(
 
 public sealed record ProfileState(
     int SchemaVersion,
-    List<StoredProfile> Profiles);
+    List<StoredProfile> Profiles,
+    byte[]? OwnerRecoveryHash = null,
+    LoginAttemptState? RecoveryAttempts = null);
 
 public sealed class ProfileStore
 {
@@ -36,36 +39,57 @@ public sealed class ProfileStore
     private string FilePath =>
         Path.Combine(
             _directory,
+            "profiles.dat");
+
+    private string LegacyFilePath =>
+        Path.Combine(
+            _directory,
             "profiles.json");
 
     public ProfileState? Load()
     {
+        byte[] encrypted;
+
         try
         {
-            using FileStream stream =
-                File.OpenRead(FilePath);
+            encrypted = ReadBoundedFile(
+                FilePath,
+                MaxFileSize + 4096);
+        }
+        catch (FileNotFoundException)
+        {
+            return MigrateLegacy();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return MigrateLegacy();
+        }
 
-            if (stream.Length <= 0 ||
-                stream.Length > MaxFileSize)
-            {
-                throw new InvalidDataException(
-                    "Некорректный размер файла профилей.");
-            }
+        byte[] plaintext = ProtectedData.Unprotect(
+            encrypted,
+            optionalEntropy: null,
+            scope: DataProtectionScope.CurrentUser);
 
-            ProfileState? state =
-                JsonSerializer.Deserialize<ProfileState>(
-                    stream,
-                    JsonOptions);
+        try
+        {
+            return DeserializeState(plaintext);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(
+                plaintext);
+        }
+    }
 
-            if (state is null)
-            {
-                throw new InvalidDataException(
-                    "Файл профилей пуст.");
-            }
+    private ProfileState? MigrateLegacy()
+    {
+        byte[] plaintext;
 
-            Validate(state);
-
-            return state;
+        try
+        {
+            plaintext = ReadBoundedFile(
+                LegacyFilePath,
+                MaxFileSize);
         }
         catch (FileNotFoundException)
         {
@@ -75,6 +99,82 @@ public sealed class ProfileStore
         {
             return null;
         }
+
+        try
+        {
+            ProfileState state =
+                DeserializeState(plaintext);
+
+            Save(state, overwrite: false);
+
+            // Verify encrypted storage before removing
+            // the old development file.
+
+            ProfileState? verified = Load();
+
+            if (verified is null)
+            {
+                throw new InvalidDataException(
+                    "Миграция не подтверждена.");
+            }
+
+            File.Delete(LegacyFilePath);
+
+            return verified;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(
+                plaintext);
+        }
+    }
+
+    private static ProfileState DeserializeState(
+        byte[] plaintext)
+    {
+        if (plaintext.Length <= 0 ||
+            plaintext.Length > MaxFileSize)
+        {
+            throw new InvalidDataException(
+                "Некорректный размер конфигурации.");
+        }
+
+        ProfileState? state =
+            JsonSerializer.Deserialize<ProfileState>(
+                plaintext,
+                JsonOptions);
+
+        if (state is null)
+        {
+            throw new InvalidDataException(
+                "Файл профилей пуст.");
+        }
+
+        Validate(state);
+
+        return state;
+    }
+
+    private static byte[] ReadBoundedFile(
+        string path,
+        int maxSize)
+    {
+        using FileStream stream =
+            File.OpenRead(path);
+
+        if (stream.Length <= 0 ||
+            stream.Length > maxSize)
+        {
+            throw new InvalidDataException(
+                "Некорректный размер файла.");
+        }
+
+        byte[] result =
+            new byte[checked((int)stream.Length)];
+
+        stream.ReadExactly(result);
+
+        return result;
     }
 
     public void Save(
@@ -93,15 +193,36 @@ public sealed class ProfileStore
 
         try
         {
-            byte[] data =
+            byte[] plaintext =
                 JsonSerializer.SerializeToUtf8Bytes(
                     state,
                     JsonOptions);
 
-            if (data.Length > MaxFileSize)
+            byte[] data;
+
+            try
+            {
+                if (plaintext.Length > MaxFileSize)
+                {
+                    throw new InvalidDataException(
+                        "Превышен размер хранилища.");
+                }
+
+                data = ProtectedData.Protect(
+                    plaintext,
+                    optionalEntropy: null,
+                    scope: DataProtectionScope.CurrentUser);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(
+                    plaintext);
+            }
+
+            if (data.Length > MaxFileSize + 4096)
             {
                 throw new InvalidDataException(
-                    "Превышен размер хранилища.");
+                    "Превышен размер зашифрованного файла.");
             }
 
             using (var stream = new FileStream(
@@ -138,6 +259,22 @@ public sealed class ProfileStore
     private static void Validate(
         ProfileState state)
     {
+        if (state.OwnerRecoveryHash is not null &&
+            state.OwnerRecoveryHash.Length != 32)
+        {
+            throw new InvalidDataException(
+                "Некорректный хеш резервного ключа.");
+        }
+
+        if (state.RecoveryAttempts is { } recovery &&
+            (recovery.FailedAttempts < 0 ||
+             recovery.FailedAttempts >
+                 LoginAttemptPolicy.MaximumTrackedAttempts))
+        {
+            throw new InvalidDataException(
+                "Некорректный счётчик восстановления.");
+        }
+
         if (state.SchemaVersion != 1 ||
             state.Profiles is null ||
             state.Profiles.Count < 2 ||

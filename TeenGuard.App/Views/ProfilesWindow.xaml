@@ -113,7 +113,7 @@
                     Padding="15"
                     Margin="0,0,0,18">
 
-                <TextBlock Text="Alpha — тестовая авторизация. Доступ к главной панели пока не разграничивается."
+                <TextBlock Text="Alpha — локальная авторизация. Для изменения настроек войдите как Owner или Parent."
                            TextWrapping="Wrap"
                            FontSize="12"/>
 
@@ -244,6 +244,16 @@
                                     Margin="0,18,0,0"
                                     Click="CreateParentButton_Click"/>
 
+                            <Button Content="Создать резервный ключ Owner"
+                                    Margin="0,12,0,0"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="GenerateRecovery_Click"/>
+
+                            <TextBlock Text="Для генерации ключа повторно введите пароль Owner в поле выше."
+                                       Style="{StaticResource MutedText}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,0"/>
+
                         </StackPanel>
 
                     </Border>
@@ -251,6 +261,51 @@
                 </StackPanel>
 
             </StackPanel>
+
+            <Border x:Name="RecoveryPanel"
+                    Style="{StaticResource CardStyle}"
+                    Visibility="Collapsed"
+                    Margin="0,16,0,0">
+
+                <Expander Header="Забыли пароль Owner?"
+                          Foreground="{StaticResource TextBrush}"
+                          FontWeight="SemiBold">
+
+                    <StackPanel Margin="0,18,0,0">
+
+                        <TextBlock Text="Введите ранее сохранённый резервный ключ. После успешного восстановления он станет недействительным."
+                                   Style="{StaticResource MutedText}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,16"/>
+
+                        <TextBlock Text="Резервный ключ"
+                                   Margin="0,0,0,6"/>
+
+                        <PasswordBox x:Name="RecoveryCodeBox"
+                                     MaxLength="64"/>
+
+                        <TextBlock Text="Новый пароль Owner"
+                                   Margin="0,14,0,6"/>
+
+                        <PasswordBox x:Name="RecoveryPasswordBox"
+                                     MaxLength="128"/>
+
+                        <TextBlock Text="Повторите пароль"
+                                   Margin="0,14,0,6"/>
+
+                        <PasswordBox x:Name="RecoveryConfirmBox"
+                                     MaxLength="128"/>
+
+                        <Button x:Name="RecoveryButton"
+                                Content="Восстановить доступ"
+                                Margin="0,18,0,0"
+                                Click="RecoverOwner_Click"/>    
+
+                    </StackPanel>
+
+                </Expander>
+
+            </Border>
 
             <!-- RESULT -->
 

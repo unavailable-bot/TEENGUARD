@@ -13,6 +13,22 @@ public partial class ProfilesWindow : Window
 {
     private readonly ServiceClient _serviceClient;
 
+    private readonly string? _activeToken;
+
+    private readonly ProfileInfo? _activeProfile;
+
+    public string? SelectedSessionToken
+    {
+        get;
+        private set;
+    }
+
+    public ProfileInfo? SelectedSessionProfile
+    {
+        get;
+        private set;
+    }
+
     private bool _busy;
 
     private bool _closed;
@@ -20,11 +36,17 @@ public partial class ProfilesWindow : Window
     private bool _loaded;
 
     public ProfilesWindow(
-        ServiceClient serviceClient)
+        ServiceClient serviceClient,
+        string? activeToken = null,
+        ProfileInfo? activeProfile = null)
     {
-        InitializeComponent();
-
         _serviceClient = serviceClient;
+
+        _activeToken = activeToken;
+
+        _activeProfile = activeProfile;
+
+        InitializeComponent();
 
         Closed += (_, _) => _closed = true;
     }
@@ -118,7 +140,10 @@ public partial class ProfilesWindow : Window
             selected?.Role == ProfileRole.Child;
 
         bool isOwner =
-            selected?.Role == ProfileRole.Owner;
+            selected?.Role == ProfileRole.Owner &&
+            _activeProfile?.Role == ProfileRole.Owner &&
+            selected.Id == _activeProfile.Id &&
+            !string.IsNullOrEmpty(_activeToken);
 
         LoginPasswordPanel.Visibility =
             selected is not null && !isChild
@@ -132,8 +157,8 @@ public partial class ProfilesWindow : Window
         LoginButton.Content =
             isChild
 
-                ? "Проверить вход Child"
-                : "Проверить пароль";
+                ? "Войти как Child"
+                : "Войти в профиль";
 
         CreateParentPanel.Visibility =
             isOwner
@@ -226,7 +251,8 @@ public partial class ProfilesWindow : Window
                     ProfileId: owner.Id,
                     Password: ownerPassword,
                     NewParentName: name,
-                    NewParentPassword: newPassword)));
+                    NewParentPassword: newPassword,
+                    SessionToken: _activeToken)));
     }
 
     // ==================== REQUEST HANDLING ====================
@@ -240,6 +266,8 @@ public partial class ProfilesWindow : Window
         _busy = true;
 
         RootForm.IsEnabled = false;
+
+        RecoveryPanel.IsEnabled = false;
 
         ShowStatus(
             "Обработка запроса...",
@@ -274,6 +302,8 @@ public partial class ProfilesWindow : Window
                 ClearPasswords();
 
                 RootForm.IsEnabled = true;
+
+                RecoveryPanel.IsEnabled = true;
             }
         }
     }
@@ -314,6 +344,9 @@ public partial class ProfilesWindow : Window
                     p => p.Id == previousId)
 
                 ?? result.Profiles.FirstOrDefault(
+                    p => p.Id == _activeProfile?.Id)
+
+                ?? result.Profiles.FirstOrDefault(
                     p => p.Role == ProfileRole.Child)
 
                 ?? result.Profiles.FirstOrDefault();
@@ -330,18 +363,39 @@ public partial class ProfilesWindow : Window
                 return;
             }
 
+            RecoveryPanel.Visibility =
+                result.Initialized
+
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
             if (response.Success &&
-                result.VerifiedProfile
-                    is ProfileInfo verified)
+                result.VerifiedProfile is ProfileInfo verified &&
+                !string.IsNullOrWhiteSpace(result.SessionToken))
             {
-                ShowStatus(
-                    $"Проверка пройдена: " +
-                    $"{verified.DisplayName} " +
-                    $"({verified.Role}). " +
-                    "Активная сессия ещё не создаётся.",
-                    true);
+                SelectedSessionProfile = verified;
+
+                SelectedSessionToken =
+                    result.SessionToken;
+
+                ClearPasswords();
+
+                DialogResult = true;
 
                 return;
+            }
+
+            if (response.Success &&
+                !string.IsNullOrWhiteSpace(result.RecoveryCode))
+            {
+                MessageBox.Show(
+                    this,
+                    "Сохраните резервный ключ в безопасном месте.\n\n" +
+                    result.RecoveryCode +
+                    "\n\nПредыдущий резервный ключ больше не действует.",
+                    "TEENGUARD — Recovery Key",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
             }
         }
 
@@ -351,6 +405,91 @@ public partial class ProfilesWindow : Window
     }
 
     // ==================== UI ====================
+
+    private async void GenerateRecovery_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        if (_activeProfile?.Role != ProfileRole.Owner ||
+            string.IsNullOrEmpty(_activeToken))
+        {
+            ShowStatus(
+                "Требуется сессия Owner.",
+                false);
+
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            this,
+            "Создать новый резервный ключ? " +
+            "Предыдущий ключ станет недействительным.",
+            "TEENGUARD",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        string password =
+            LoginPasswordBox.Password;
+
+        await ExecuteAsync(() =>
+            _serviceClient.SendProfileAsync(
+                ProfileCommands.GenerateRecovery,
+
+                new ProfileRequest(
+                    ProfileId: _activeProfile.Id,
+                    Password: password,
+                    SessionToken: _activeToken)));
+    }
+
+    private async void RecoverOwner_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_busy || _closed)
+            return;
+
+        string password =
+            RecoveryPasswordBox.Password;
+
+        if (!string.Equals(
+                password,
+                RecoveryConfirmBox.Password,
+                StringComparison.Ordinal))
+        {
+            ShowStatus(
+                "Новые пароли не совпадают.",
+                false);
+
+            return;
+        }
+
+        string code =
+            RecoveryCodeBox.Password;
+
+        RecoveryPanel.IsEnabled = false;
+
+        try
+        {
+            await ExecuteAsync(() =>
+                _serviceClient.SendProfileAsync(
+                    ProfileCommands.RecoverOwner,
+
+                    new ProfileRequest(
+                        RecoveryCode: code,
+                        NewPassword: password)));
+        }
+        finally
+        {
+            if (!_closed)
+            {
+                RecoveryPanel.IsEnabled = true;
+            }
+        }
+    }
 
     private void ClearPasswords()
     {
@@ -363,6 +502,12 @@ public partial class ProfilesWindow : Window
         ParentPasswordBox.Clear();
 
         ParentConfirmBox.Clear();
+
+        RecoveryCodeBox.Clear();
+
+        RecoveryPasswordBox.Clear();
+
+        RecoveryConfirmBox.Clear();
     }
 
     private void ShowStatus(
