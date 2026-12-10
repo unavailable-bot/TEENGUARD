@@ -32,6 +32,8 @@ public partial class MainWindow : Window
 
     private bool _closed;
 
+    private bool _profilesOpen;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -74,8 +76,13 @@ public partial class MainWindow : Window
     private async Task RefreshServiceAsync(
         bool offerSetup = true)
     {
-        if (_refreshing || _setupOpen || _closed)
+        if (_refreshing ||
+            _setupOpen ||
+            _profilesOpen ||
+            _closed)
+        {
             return;
+        }
 
         _refreshing = true;
 
@@ -243,6 +250,38 @@ public partial class MainWindow : Window
         {
             _setupOpen = false;
         }
+    }
+
+    private async void OpenProfiles_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        if (_profilesOpen ||
+            _setupOpen ||
+            _closed)
+        {
+            return;
+        }
+
+        _profilesOpen = true;
+
+        try
+        {
+            var window = new ProfilesWindow(
+                _serviceClient)
+            {
+                Owner = this
+            };
+
+            window.ShowDialog();
+        }
+        finally
+        {
+            _profilesOpen = false;
+        }
+
+        await RefreshServiceAsync(
+            offerSetup: false);
     }
 
     // ==================== ADD APPLICATION ====================

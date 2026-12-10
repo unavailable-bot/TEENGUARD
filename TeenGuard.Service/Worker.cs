@@ -11,13 +11,18 @@ public sealed class Worker : BackgroundService
 
     private readonly SetupDraftStore _setupStore;
 
+    private readonly ProfileService _profileService;
+
     public Worker(
-        ILogger<Worker> logger,
-        SetupDraftStore setupStore)
+    ILogger<Worker> logger,
+    SetupDraftStore setupStore,
+    ProfileService profileService)
     {
         _logger = logger;
 
         _setupStore = setupStore;
+
+        _profileService = profileService;
     }
 
     protected override async Task ExecuteAsync(
@@ -48,7 +53,7 @@ public sealed class Worker : BackgroundService
                             stoppingToken);
 
                 timeout.CancelAfter(
-                    TimeSpan.FromSeconds(5));
+                    TimeSpan.FromSeconds(15));
 
                 ServiceRequest request =
                     await PipeProtocol
@@ -114,6 +119,13 @@ public sealed class Worker : BackgroundService
                     cancellationToken);
 
             bool draftSaved = existing is not null;
+
+            if (ProfileCommands.Contains(request.Command))
+            {
+                return _profileService.Handle(
+                    request,
+                    existing);
+            }
 
             switch (request.Command)
             {

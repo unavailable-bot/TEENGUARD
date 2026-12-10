@@ -30,6 +30,19 @@ public sealed class ServiceClient
             cancellationToken);
     }
 
+    public Task<ServiceResponse> SendProfileAsync(
+    string command,
+    ProfileRequest? profile = null,
+    CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                command,
+                Profile: profile),
+            cancellationToken);
+    }
+
     private static async Task<ServiceResponse>
         SendAsync(
             ServiceRequest request,
@@ -40,7 +53,7 @@ public sealed class ServiceClient
                 .CreateLinkedTokenSource(
                     cancellationToken);
 
-        timeout.CancelAfter(5000);
+        timeout.CancelAfter(15000);
 
         using var pipe =
             new NamedPipeClientStream(

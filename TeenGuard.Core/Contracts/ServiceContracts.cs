@@ -10,14 +10,16 @@ public static class ServiceCommands
 public sealed record ServiceRequest(
     int Version,
     string Command,
-    SetupDraft? Draft = null
+    SetupDraft? Draft = null,
+    ProfileRequest? Profile = null
 );
 
 public sealed record ServiceResponse(
     int Version,
     bool Success,
     string Message,
-    bool DraftSaved
+    bool DraftSaved,
+    ProfileReply? Profile = null
 );
 
 public sealed record SetupDraft(

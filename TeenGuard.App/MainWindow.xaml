@@ -114,7 +114,7 @@
 
                     <Button Content="Профили"
                             Style="{StaticResource NavigationButton}"
-                            IsEnabled="False"/>
+                            Click="OpenProfiles_Click"/>
 
                     <Button Content="Защита"
                             Style="{StaticResource NavigationButton}"

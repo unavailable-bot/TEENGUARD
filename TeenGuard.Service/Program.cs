@@ -7,6 +7,10 @@ HostApplicationBuilder builder =
 
 builder.Services.AddSingleton<SetupDraftStore>();
 
+builder.Services.AddSingleton<ProfileStore>();
+
+builder.Services.AddSingleton<ProfileService>();
+
 builder.Services.AddHostedService<Worker>();
 
 using IHost host = builder.Build();
