@@ -3,19 +3,22 @@ using System.Globalization;
 using System.Windows.Input;
 using System.Windows.Media;
 using TeenGuard.Core.Models;
+using TeenGuard.Core.Persistence;
 using TeenGuard.Core.Rules;
 
 namespace TeenGuard.App.ViewModels;
 
 public sealed class AppRowViewModel : ObservableObject
 {
+    public event EventHandler? RuleChanged;
+
     private int _limitMinutes;
 
     private bool _manualBlocked;
 
     private bool _controlEnabled = true;
 
-    private readonly DailyUsageCounter _usage;
+    private DailyUsageCounter _usage;
 
     private DailyBlockWindow? _blockWindow;
 
@@ -70,7 +73,11 @@ public sealed class AppRowViewModel : ObservableObject
                 return;
 
             if (SetProperty(ref _limitMinutes, value))
+            {
                 RefreshState();
+
+                RuleChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
@@ -81,7 +88,11 @@ public sealed class AppRowViewModel : ObservableObject
         private set
         {
             if (SetProperty(ref _manualBlocked, value))
+            {
                 RefreshState();
+
+                RuleChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
@@ -96,18 +107,36 @@ public sealed class AppRowViewModel : ObservableObject
                 _previousWarningBand = int.MaxValue;
 
                 RefreshState();
+
+                RuleChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }
 
     // ==================== SCHEDULE ====================
+    public string[] HourOptions { get; } =
+    Enumerable.Range(0, 24)
+        .Select(x => x.ToString("00"))
+        .ToArray();
 
-    public string ScheduleStartText { get; set; } =
-        "22:00";
+    public string[] MinuteOptions { get; } =
+        Enumerable.Range(0, 60)
+            .Select(x => x.ToString("00"))
+            .ToArray();
 
-    public string ScheduleEndText { get; set; } =
-        "08:00";
+    public string StartHour { get; set; } = "22";
 
+    public string StartMinute { get; set; } = "00";
+
+    public string EndHour { get; set; } = "08";
+
+    public string EndMinute { get; set; } = "00";
+
+    public string ScheduleStartText =>
+        $"{StartHour}:{StartMinute}";
+
+    public string ScheduleEndText =>
+        $"{EndHour}:{EndMinute}";
     public string ScheduleError
     {
         get => _scheduleError;
@@ -170,17 +199,21 @@ public sealed class AppRowViewModel : ObservableObject
         _previousWarningBand = int.MaxValue;
 
         RefreshState();
+
+        RuleChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ClearSchedule()
     {
         _blockWindow = null;
 
-        ScheduleError = string.Empty;
+        ScheduleError = string.Empty;// ==================== REFRESH ====================
 
         _previousWarningBand = int.MaxValue;
 
         RefreshState();
+
+        RuleChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ==================== USAGE ====================
@@ -377,6 +410,85 @@ public sealed class AppRowViewModel : ObservableObject
 
         ClearScheduleCommand =
             new RelayCommand(ClearSchedule);
+    }
+
+    // ==================== PERSISTENCE ====================
+
+    public DateOnly UsageDay => _usage.Day;
+
+    public StoredApplication CaptureState()
+    {
+        return new StoredApplication(
+            FilePath,
+            Name,
+            Executable,
+            Publisher,
+            LimitMinutes,
+            ControlEnabled,
+            ManualBlocked,
+            _blockWindow?.Start,
+            _blockWindow?.End,
+            _usage.Day,
+            _usage.UsedToday.Ticks,
+            Decision.Reason);
+    }
+
+    public void RestoreUsage(
+        DateOnly day,
+        long usedTicks)
+    {
+        _usage = new DailyUsageCounter(
+            day,
+            TimeSpan.FromTicks(
+                Math.Max(0, usedTicks)));
+
+        _previousWarningBand = int.MaxValue;
+
+        RefreshState();
+    }
+
+    public static AppRowViewModel Restore(
+        StoredApplication state,
+        ImageSource? icon)
+    {
+        var snapshot = new AppUsageSnapshot(
+            state.Name,
+            state.Executable,
+            UsedMinutes: 0,
+            LimitMinutes: state.LimitMinutes,
+            FilePath: state.FilePath,
+            Publisher: state.Publisher);
+
+        var row = new AppRowViewModel(
+            snapshot,
+            icon);
+
+        row._controlEnabled =
+            state.ControlEnabled;
+
+        row._manualBlocked =
+            state.ManualBlocked;
+
+        if (state.BlockStart is TimeOnly start &&
+            state.BlockEnd is TimeOnly end)
+        {
+            row._blockWindow =
+                new DailyBlockWindow(start, end);
+
+            row.StartHour = start.Hour.ToString("00");
+
+            row.StartMinute = start.Minute.ToString("00");
+
+            row.EndHour = end.Hour.ToString("00");
+
+            row.EndMinute = end.Minute.ToString("00");
+        }
+
+        row.RestoreUsage(
+            state.UsageDay,
+            state.UsedTicks);
+
+        return row;
     }
 
     // ==================== REFRESH ====================

@@ -52,6 +52,8 @@ public partial class MainWindow
         SystemEvents.PowerModeChanged +=
             SystemEvents_PowerModeChanged;
 
+        SetTrackingEnabled(true);
+
         _usageTimer.Start();
     }
 
@@ -82,30 +84,38 @@ public partial class MainWindow
     // ==================== TRACKING CONTROL ====================
 
     private void ToggleTracking_Click(
-        object sender,
-        RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
     {
-        _trackingEnabled = !_trackingEnabled;
+        SetTrackingEnabled(
+            !_trackingEnabled);
+    }
+
+    private void SetTrackingEnabled(bool enabled)
+    {
+        _trackingEnabled = enabled;
 
         ResetUsageSample();
 
         TrackingButton.Content =
-            _trackingEnabled
+            enabled
 
-                ? "Остановить учёт времени"
-                : "Начать учёт времени";
+                ? "Приостановить учёт времени"
+
+                : "Возобновить учёт времени";
 
         TrackingStatusText.Text =
-            _trackingEnabled
+            enabled
 
-                ? "Учёт времени включён. " +
-                  "Учитываются только приложения из списка."
+                ? "Автоматический учёт времени активен."
 
-                : "Учёт времени остановлен.";
+                : "Учёт времени приостановлен.";
 
-        if (!_trackingEnabled)
+        if (!enabled)
         {
             _warningWindow?.Close();
+
+            SaveStorage();
         }
     }
 
@@ -191,6 +201,13 @@ public partial class MainWindow
         DateOnly today =
             DateOnly.FromDateTime(localNow);
 
+        if (!PrepareStorageDay(today))
+        {
+            ResetUsageSample();
+
+            return;
+        }
+
         long timestamp =
             Stopwatch.GetTimestamp();
 
@@ -273,6 +290,8 @@ public partial class MainWindow
                     warning.Value);
             }
         }
+
+        CheckpointStorage();
     }
 
     private void ResetUsageSample()
@@ -290,6 +309,10 @@ public partial class MainWindow
         string applicationName,
         TimeSpan remaining)
     {
+        LogTimeWarning(
+            applicationName,
+            remaining);
+
         _warningWindow?.Close();
 
         var window = new TimeWarningWindow(

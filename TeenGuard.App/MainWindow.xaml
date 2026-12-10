@@ -102,13 +102,17 @@
                             Style="{StaticResource NavigationButton}"
                             IsEnabled="False"/>
 
-                    <Button Content="Статистика"
+                    <Button x:Name="StatisticsNavButton"
+                            Content="Статистика"
                             Style="{StaticResource NavigationButton}"
-                            IsEnabled="False"/>
+                            IsEnabled="False"
+                            Click="OpenStatistics_Click"/>
 
-                    <Button Content="Журнал событий"
+                    <Button x:Name="JournalNavButton"
+                            Content="Журнал событий"
                             Style="{StaticResource NavigationButton}"
-                            IsEnabled="False"/>
+                            IsEnabled="False"
+                            Click="OpenJournal_Click"/>
 
                     <TextBlock Text="СИСТЕМА"
                                Style="{StaticResource MutedText}"
@@ -283,6 +287,12 @@
                                        Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,8,0,0"/>
+
+                            <TextBlock x:Name="StorageStatusText"
+                                       Text="SQLite: инициализация..."
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"/>
 
                         </StackPanel>
 
@@ -643,10 +653,24 @@
                                                                Style="{StaticResource MutedText}"
                                                                Margin="0,0,0,5"/>
 
-                                                    <TextBox Width="85"
-                                                             MaxLength="5"
-                                                             Text="{Binding ScheduleStartText,
-                                                                 UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <StackPanel Orientation="Horizontal">
+
+                                                        <ComboBox Width="65"
+                                                                  IsEditable="False"
+                                                                  ItemsSource="{Binding HourOptions}"
+                                                                  SelectedItem="{Binding StartHour, Mode=TwoWay}"/>
+
+                                                        <TextBlock Text=":"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="5,0"/>
+
+                                                        <ComboBox Width="65"
+                                                                  IsEditable="False"
+                                                                  ItemsSource="{Binding MinuteOptions}"
+                                                                  SelectedItem="{Binding StartMinute, Mode=TwoWay}"/>
+
+                                                    </StackPanel>
 
                                                 </StackPanel>
 
@@ -656,10 +680,24 @@
                                                                Style="{StaticResource MutedText}"
                                                                Margin="0,0,0,5"/>
 
-                                                    <TextBox Width="85"
-                                                             MaxLength="5"
-                                                             Text="{Binding ScheduleEndText,
-                                                                 UpdateSourceTrigger=PropertyChanged}"/>
+                                                    <StackPanel Orientation="Horizontal">
+
+                                                        <ComboBox Width="65"
+                                                                  IsEditable="False"
+                                                                  ItemsSource="{Binding HourOptions}"
+                                                                  SelectedItem="{Binding EndHour, Mode=TwoWay}"/>
+
+                                                        <TextBlock Text=":"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="5,0"/>
+
+                                                        <ComboBox Width="65"
+                                                                  IsEditable="False"
+                                                                  ItemsSource="{Binding MinuteOptions}"
+                                                                  SelectedItem="{Binding EndMinute, Mode=TwoWay}"/>
+
+                                                    </StackPanel>
 
                                                 </StackPanel>
 
@@ -863,7 +901,7 @@
 
                 <!-- FOOTER -->
 
-                <TextBlock Text="TEENGUARD · Alpha · Локальная авторизация. Системные ограничения не применяются."
+                <TextBlock Text="TEENGUARD · Alpha · Screen Time · SQLite."
                            Style="{StaticResource MutedText}"
                            TextWrapping="Wrap"
                            HorizontalAlignment="Center"

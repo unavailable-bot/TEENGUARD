@@ -57,15 +57,34 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
 
         Closed += MainWindow_Closed;
+
+        Closing += (_, _) =>
+        {
+            if (_applicationStore is not null &&
+                !SaveStorage())
+            {
+                MessageBox.Show(
+                    this,
+                    "Последние изменения не удалось сохранить в SQLite.",
+                    "TEENGUARD — Storage",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        };
     }
 
     // ==================== LIFECYCLE ====================
 
     private async void MainWindow_Loaded(
-        object sender,
-        RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
     {
-        InitializeScreenTime();
+        if (InitializeStorage())
+        {
+            StatisticsNavButton.IsEnabled = true;
+
+            InitializeScreenTime();
+        }
 
         _statusTimer.Start();
 
@@ -289,10 +308,14 @@ public partial class MainWindow : Window
 
         _activeProfile = profile;
 
-        _canEdit =
+        bool isParent =
             profile?.Role is
                 ProfileRole.Owner or
                 ProfileRole.Parent;
+
+        _canEdit =
+            isParent &&
+            _applicationStore is not null;
 
         ActiveProfileText.Text =
             profile?.Label
@@ -304,10 +327,15 @@ public partial class MainWindow : Window
 
         ApplicationCards.IsEnabled = _canEdit;
 
+        JournalNavButton.IsEnabled = _canEdit;
+
         LogoutButton.Visibility =
-            _canEdit
+            isParent
+
                 ? Visibility.Visible
+
                 : Visibility.Collapsed;
+
     }
 
     private void ClearSession()
@@ -451,11 +479,14 @@ public partial class MainWindow : Window
     // ==================== ADD APPLICATION ====================
 
     private void AddApplication_Click(
-        object sender,
-        RoutedEventArgs e)
+    object sender,
+    RoutedEventArgs e)
     {
-        if (!_canEdit)
+        if (!_canEdit ||
+            _applicationStore is null)
+        {
             return;
+        }
 
         var window = new ApplicationCatalogWindow
         {
@@ -465,14 +496,39 @@ public partial class MainWindow : Window
         if (window.ShowDialog() != true)
             return;
 
-        if (!_canEdit)
+        if (!_canEdit ||
+            window.SelectedApplication is null)
+        {
+            return;
+        }
+
+        DateOnly today =
+            DateOnly.FromDateTime(DateTime.Now);
+
+        if (!PrepareStorageDay(today))
             return;
 
-        if (window.SelectedApplication is null)
-            return;
+        var selected =
+            window.SelectedApplication;
 
-        bool added = _viewModel.TryAddApplication(
-            window.SelectedApplication);
+        long existingUsage;
+
+        try
+        {
+            existingUsage =
+                _applicationStore.ReadUsage(
+                    selected.FilePath,
+                    today);
+        }
+        catch (Exception ex)
+        {
+            ShowStorageError(ex);
+
+            return;
+        }
+
+        bool added =
+            _viewModel.TryAddApplication(selected);
 
         if (!added)
         {
@@ -482,7 +538,20 @@ public partial class MainWindow : Window
                 "TEENGUARD",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
+
+            return;
         }
+
+        AppRowViewModel row =
+            _viewModel.Applications.Last();
+
+        row.RestoreUsage(
+            today,
+            existingUsage);
+
+        AttachStorageRow(row);
+
+        SaveStorage();
     }
 
     // ==================== REMOVE APPLICATION ====================
@@ -517,6 +586,16 @@ public partial class MainWindow : Window
         if (!_canEdit)
             return;
 
-        _viewModel.RemoveApplication(application);
+        if (!SaveStorage())
+            return;
+
+        if (_viewModel.RemoveApplication(application))
+        {
+            DetachStorageRow(application);
+
+            ResetUsageSample();
+
+            SaveStorage();
+        }
     }
 }
