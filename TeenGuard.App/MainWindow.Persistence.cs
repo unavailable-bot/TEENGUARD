@@ -18,6 +18,8 @@ public partial class MainWindow
 
     private long _lastStorageCheckpoint;
 
+    private long _lastDayRecoveryAttempt;
+
     private static readonly TimeSpan SaveInterval =
         TimeSpan.FromSeconds(5);
 
@@ -38,7 +40,13 @@ public partial class MainWindow
                 directory,
                 "teenguard.db");
 
+            _databasePath = path;
+
+            DatabaseRecovery.VerifyBeforeStartup(path);
+
             var store = new ApplicationStore(path);
+
+            DatabaseRecovery.Verify(path);
 
             DateOnly today =
                 DateOnly.FromDateTime(DateTime.Now);
@@ -68,6 +76,9 @@ public partial class MainWindow
             _lastStorageCheckpoint =
                 Stopwatch.GetTimestamp();
 
+            TryAutomaticBackup(
+                checkImmediately: true);
+
             return true;
         }
         catch (Exception ex)
@@ -75,6 +86,12 @@ public partial class MainWindow
             ShowStorageError(ex);
 
             TrackingButton.IsEnabled = false;
+
+            TrackingStatusText.Text =
+                "Учёт недоступен: ошибка локального хранилища.";
+
+            BackupStatusText.Text =
+                "Проверьте базу и резервные копии.";
 
             return false;
         }
@@ -153,7 +170,10 @@ public partial class MainWindow
         _lastStorageCheckpoint =
             Stopwatch.GetTimestamp();
 
-        SaveStorage();
+        if (SaveStorage())
+        {
+            TryAutomaticBackup();
+        }
     }
 
     private void ShowStorageError(Exception ex)
@@ -179,10 +199,26 @@ public partial class MainWindow
         if (_storageDay == today)
             return true;
 
+        if (_lastDayRecoveryAttempt != 0 &&
+            Stopwatch.GetElapsedTime(
+        _lastDayRecoveryAttempt) < SaveInterval)
+        {
+            return false;
+        }
+
+        _lastDayRecoveryAttempt =
+            Stopwatch.GetTimestamp();
+
         // Persist the previous day before resetting counters.
 
         if (!SaveStorage())
+        {
+            TrackingStatusText.Text =
+                "Учёт временно недоступен: " +
+                "не удалось сохранить предыдущий день.";
+
             return false;
+        }
 
         try
         {
@@ -203,6 +239,15 @@ public partial class MainWindow
 
             _storageDay = today;
 
+            _lastDayRecoveryAttempt = 0;
+
+            TrackingStatusText.Text =
+                _trackingEnabled
+
+                    ? "Автоматический учёт времени активен."
+
+                    : "Учёт времени приостановлен.";
+
             ResetUsageSample();
 
             return true;
@@ -210,6 +255,10 @@ public partial class MainWindow
         catch (Exception ex)
         {
             ShowStorageError(ex);
+
+            TrackingStatusText.Text =
+                "Учёт временно недоступен: " +
+                "не удалось загрузить новый день.";
 
             return false;
         }

@@ -212,7 +212,14 @@ public partial class MainWindow : Window
             "TeenGuard.Service недоступен";
 
         ConnectionDetails.Text =
-            "Ожидание подключения к фоновому процессу.";
+            _screenTimeInitialized
+
+        ? "Worker недоступен. " +
+          "Локальный учёт продолжает работать. " +
+          "Родительская авторизация недоступна."
+
+        : "Worker недоступен. " +
+          "Локальный учёт не инициализирован.";
 
         ConnectionBadge.Text = "OFFLINE";
 
@@ -328,6 +335,16 @@ public partial class MainWindow : Window
         ApplicationCards.IsEnabled = _canEdit;
 
         JournalNavButton.IsEnabled = _canEdit;
+
+        TrackingButton.IsEnabled =
+            _canEdit && _screenTimeInitialized;
+
+        if (!_canEdit &&
+            _screenTimeInitialized &&
+            !_trackingEnabled)
+        {
+            SetTrackingEnabled(true);
+        }
 
         LogoutButton.Visibility =
             isParent

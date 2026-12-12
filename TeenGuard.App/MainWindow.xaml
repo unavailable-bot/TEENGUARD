@@ -276,10 +276,11 @@
                                     Click="Logout_Click"/>
 
                             <Button x:Name="TrackingButton"
-                                    Content="Начать учёт времени"
+                                    Content="Приостановить учёт времени"
                                     Style="{StaticResource SecondaryButton}"
                                     HorizontalAlignment="Left"
                                     Margin="0,10,0,0"
+                                    IsEnabled="False"
                                     Click="ToggleTracking_Click"/>
 
                             <TextBlock x:Name="TrackingStatusText"
@@ -290,6 +291,12 @@
 
                             <TextBlock x:Name="StorageStatusText"
                                        Text="SQLite: инициализация..."
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"/>
+
+                            <TextBlock x:Name="BackupStatusText"
+                                       Text="Резервное копирование: ожидание..."
                                        Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,6,0,0"/>

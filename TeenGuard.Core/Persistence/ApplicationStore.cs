@@ -18,25 +18,45 @@ public sealed class ApplicationStore
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = fullPath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
+            Mode = SqliteOpenMode.ReadWrite,
             ForeignKeys = true,
             DefaultTimeout = 1,
             Pooling = false
         }.ToString();
 
-        Initialize();
+        Initialize(create: !File.Exists(fullPath));
     }
 
     // ==================== CONNECTION ====================
 
-    private SqliteConnection Open()
+    private SqliteConnection Open(bool create = false)
     {
+        string connectionString = _connectionString;
+
+        if (create)
+        {
+            connectionString =
+                new SqliteConnectionStringBuilder(
+                    _connectionString)
+                {
+                    Mode = SqliteOpenMode.ReadWriteCreate
+                }.ToString();
+        }
+
         var connection =
-            new SqliteConnection(_connectionString);
+            new SqliteConnection(connectionString);
 
         try
         {
             connection.Open();
+
+            using var command =
+                connection.CreateCommand();
+
+            command.CommandText =
+                "PRAGMA synchronous = FULL;";
+
+            command.ExecuteNonQuery();
 
             return connection;
         }
@@ -114,9 +134,9 @@ public sealed class ApplicationStore
 
     // ==================== SCHEMA ====================
 
-    private void Initialize()
+    private void Initialize(bool create)
     {
-        using var connection = Open();
+        using var connection = Open(create);
 
         using var versionCommand = Command(
             connection,
@@ -130,7 +150,7 @@ public sealed class ApplicationStore
         if (version == 1)
             return;
 
-        if (version != 0)
+        if (version != 0 || !create)
         {
             throw new InvalidDataException(
                 "Неподдерживаемая версия SQLite.");

@@ -87,8 +87,10 @@ public partial class MainWindow
     object sender,
     RoutedEventArgs e)
     {
-        SetTrackingEnabled(
-            !_trackingEnabled);
+        if (!_canEdit || !_screenTimeInitialized)
+            return;
+
+        SetTrackingEnabled(!_trackingEnabled);
     }
 
     private void SetTrackingEnabled(bool enabled)
