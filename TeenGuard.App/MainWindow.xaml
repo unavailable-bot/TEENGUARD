@@ -126,9 +126,11 @@
                             Style="{StaticResource NavigationButton}"
                             IsEnabled="False"/>
 
-                    <Button Content="Настройки"
+                    <Button x:Name="SettingsNavButton"
+                            Content="Настройки"
                             Style="{StaticResource NavigationButton}"
-                            IsEnabled="False"/>
+                            IsEnabled="False"
+                            Click="OpenSettings_Click"/>
 
                 </StackPanel>
 
@@ -296,10 +298,18 @@
                                        Margin="0,6,0,0"/>
 
                             <TextBlock x:Name="BackupStatusText"
+                                       Visibility="Collapsed"
                                        Text="Резервное копирование: ожидание..."
                                        Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap"
                                        Margin="0,6,0,0"/>
+
+                            <TextBlock x:Name="RecoveryStatusText"
+                                       Visibility="Collapsed"
+                                       TextWrapping="Wrap"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource TextBrush}"
+                                       Margin="0,8,0,0"/>
 
                         </StackPanel>
 

@@ -29,6 +29,10 @@ public partial class MainWindow
 
     private long _previousTimestamp;
 
+    private bool _usageTickRunning;
+
+    private long _sampleRevision;
+
     private DateOnly? _previousDay;
 
     private AppRowViewModel? _previousApplication;
@@ -117,7 +121,7 @@ public partial class MainWindow
         {
             _warningWindow?.Close();
 
-            SaveStorage();
+            CheckpointStorage(force: true);
         }
     }
 
@@ -191,113 +195,160 @@ public partial class MainWindow
 
     // ==================== SAMPLING ====================
 
-    private void UsageTimer_Tick(
-        object? sender,
-        EventArgs e)
+    private async void UsageTimer_Tick(
+    object? sender,
+    EventArgs e)
     {
-        if (_closed)
+        if (_closed ||
+            _closing ||
+            _usageTickRunning ||
+            _dayChanging)
+        {
             return;
+        }
 
-        DateTime localNow = DateTime.Now;
+        _usageTickRunning = true;
 
-        DateOnly today =
-            DateOnly.FromDateTime(localNow);
+        try
+        {
+            DateOnly today =
+                DateOnly.FromDateTime(DateTime.Now);
 
-        if (!PrepareStorageDay(today))
+            if (_storageDay != today)
+            {
+                if (!await PrepareStorageDayAsync(today))
+                {
+                    ResetUsageSample();
+                }
+
+                return;
+            }
+
+            AppRowViewModel? currentApplication = null;
+
+            if (_trackingEnabled &&
+                !_sessionLocked &&
+                !_systemSuspended &&
+                _viewModel.Applications.Count > 0)
+            {
+                long revision = _sampleRevision;
+
+                string? executablePath =
+                    await Task.Run(
+                        ForegroundApplication.GetExecutablePath);
+
+                if (_closed ||
+                    _closing ||
+                    revision != _sampleRevision ||
+                    !_trackingEnabled ||
+                    _sessionLocked ||
+                    _systemSuspended)
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(executablePath))
+                {
+                    currentApplication =
+                        _viewModel.Applications
+                            .FirstOrDefault(app =>
+                                app.ControlEnabled &&
+
+                                string.Equals(
+                                    app.FilePath,
+                                    executablePath,
+                                    StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            DateTime localNow = DateTime.Now;
+
+            if (DateOnly.FromDateTime(localNow) != today)
+            {
+                ResetUsageSample();
+
+                return;
+            }
+
+            long timestamp =
+                Stopwatch.GetTimestamp();
+
+            TimeSpan elapsed = TimeSpan.Zero;
+
+            if (_previousTimestamp != 0 &&
+                _previousDay == today &&
+                currentApplication is not null &&
+                ReferenceEquals(
+                    currentApplication,
+                    _previousApplication))
+            {
+                TimeSpan sample =
+                    Stopwatch.GetElapsedTime(
+                        _previousTimestamp,
+                        timestamp);
+
+                if (sample > TimeSpan.Zero &&
+                    sample <= ScreenTimePolicy.MaxSampleGap)
+                {
+                    elapsed = sample;
+                }
+            }
+
+            foreach (AppRowViewModel app
+                     in _viewModel.Applications)
+            {
+                app.UpdateUsage(
+                    today,
+
+                    ReferenceEquals(
+                        app,
+                        currentApplication)
+
+                        ? elapsed
+
+                        : TimeSpan.Zero);
+            }
+
+            _previousTimestamp = timestamp;
+
+            _previousDay = today;
+
+            _previousApplication =
+                currentApplication;
+
+            if (currentApplication is not null)
+            {
+                TimeSpan? warning =
+                    currentApplication.TakeWarning(
+                        TimeOnly.FromDateTime(localNow));
+
+                if (warning is not null)
+                {
+                    ShowTimeWarning(
+                        currentApplication.Name,
+                        warning.Value);
+                }
+            }
+
+            CheckpointStorage();
+        }
+        catch (Exception ex)
         {
             ResetUsageSample();
 
-            return;
+            Debug.WriteLine(
+                $"[TeenGuard.ScreenTime] {ex}");
         }
-
-        long timestamp =
-            Stopwatch.GetTimestamp();
-
-        AppRowViewModel? currentApplication = null;
-
-        if (_trackingEnabled &&
-            !_sessionLocked &&
-            !_systemSuspended &&
-            _viewModel.Applications.Count > 0)
+        finally
         {
-            string? executablePath =
-                ForegroundApplication.GetExecutablePath();
-
-            if (!string.IsNullOrWhiteSpace(executablePath))
-            {
-                currentApplication =
-                    _viewModel.Applications
-                        .FirstOrDefault(app =>
-                            app.ControlEnabled &&
-                            string.Equals(
-                                app.FilePath,
-                                executablePath,
-                                StringComparison
-                                    .OrdinalIgnoreCase));
-            }
+            _usageTickRunning = false;
         }
-
-        TimeSpan elapsed = TimeSpan.Zero;
-
-        if (_previousTimestamp != 0 &&
-            _previousDay == today &&
-            currentApplication is not null &&
-            ReferenceEquals(
-                currentApplication,
-                _previousApplication))
-        {
-            TimeSpan sample =
-                Stopwatch.GetElapsedTime(
-                    _previousTimestamp,
-                    timestamp);
-
-            if (sample > TimeSpan.Zero &&
-                sample <= ScreenTimePolicy.MaxSampleGap)
-            {
-                elapsed = sample;
-            }
-        }
-
-        foreach (AppRowViewModel app
-                 in _viewModel.Applications)
-        {
-            app.UpdateUsage(
-                today,
-
-                ReferenceEquals(
-                    app,
-                    currentApplication)
-
-                    ? elapsed
-                    : TimeSpan.Zero);
-        }
-
-        _previousTimestamp = timestamp;
-
-        _previousDay = today;
-
-        _previousApplication =
-            currentApplication;
-
-        if (currentApplication is not null)
-        {
-            TimeSpan? warning =
-                currentApplication.TakeWarning(
-                    TimeOnly.FromDateTime(localNow));
-
-            if (warning is not null)
-            {
-                ShowTimeWarning(
-                    currentApplication.Name,
-                    warning.Value);
-            }
-        }
-
-        CheckpointStorage();
     }
 
     private void ResetUsageSample()
     {
+        _sampleRevision++;
+
         _previousTimestamp = 0;
 
         _previousDay = null;

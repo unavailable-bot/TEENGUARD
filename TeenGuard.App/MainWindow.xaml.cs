@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -58,19 +59,7 @@ public partial class MainWindow : Window
 
         Closed += MainWindow_Closed;
 
-        Closing += (_, _) =>
-        {
-            if (_applicationStore is not null &&
-                !SaveStorage())
-            {
-                MessageBox.Show(
-                    this,
-                    "Последние изменения не удалось сохранить в SQLite.",
-                    "TEENGUARD — Storage",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
-        };
+        Closing += MainWindow_Closing;
     }
 
     // ==================== LIFECYCLE ====================
@@ -79,16 +68,89 @@ public partial class MainWindow : Window
     object sender,
     RoutedEventArgs e)
     {
-        if (InitializeStorage())
+        if (_startupTask is not null)
+            return;
+
+        _startupTask = InitializeStorageAsync();
+
+        bool initialized =
+            await _startupTask;
+
+        if (_closing || _closed)
+            return;
+
+        if (initialized)
         {
             StatisticsNavButton.IsEnabled = true;
 
             InitializeScreenTime();
+
+            CheckpointStorage(force: true);
         }
 
         _statusTimer.Start();
 
         await RefreshServiceAsync();
+    }
+
+    private async void MainWindow_Closing(
+    object? sender,
+    CancelEventArgs e)
+    {
+        if (_allowClose)
+            return;
+
+        e.Cancel = true;
+
+        if (_closing)
+            return;
+
+        _closing = true;
+
+        IsEnabled = false;
+
+        _usageTimer.Stop();
+
+        _statusTimer.Stop();
+
+        StorageStatusText.Text =
+            "Завершение работы. Сохранение данных...";
+
+        // Ensure the original Closing event has returned.
+
+        await System.Windows.Threading.Dispatcher.Yield(
+            DispatcherPriority.Background);
+
+        try
+        {
+            if (_startupTask is not null)
+            {
+                await _startupTask;
+            }
+
+            if (_applicationStore is not null)
+            {
+                bool saved =
+                    await SaveStorageAsync(
+                        forceBackup: true);
+
+                if (!saved)
+                {
+                    MessageBox.Show(
+                        this,
+                        "Последние данные не удалось сохранить.",
+                        "TEENGUARD",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+            }
+        }
+        finally
+        {
+            _allowClose = true;
+
+            Close();
+        }
     }
 
     private void MainWindow_Closed(
@@ -336,6 +398,29 @@ public partial class MainWindow : Window
 
         JournalNavButton.IsEnabled = _canEdit;
 
+        SettingsNavButton.IsEnabled =
+            _canEdit && !_closing;
+
+        BackupStatusText.Visibility =
+            isParent
+
+                ? Visibility.Visible
+
+                : Visibility.Collapsed;
+
+        if (!isParent &&
+            _historyIsJournal &&
+            _historyWindow is not null)
+        {
+            _historyWindow.Close();
+        }
+
+        if (!isParent &&
+            _settingsWindow is not null)
+        {
+            _settingsWindow.Close();
+        }
+
         TrackingButton.IsEnabled =
             _canEdit && _screenTimeInitialized;
 
@@ -495,124 +580,163 @@ public partial class MainWindow : Window
 
     // ==================== ADD APPLICATION ====================
 
-    private void AddApplication_Click(
+    private async void AddApplication_Click(
     object sender,
     RoutedEventArgs e)
     {
         if (!_canEdit ||
-            _applicationStore is null)
+            _applicationStore is null ||
+            _catalogBusy ||
+            _dayChanging ||
+            _closing)
         {
             return;
         }
 
-        var window = new ApplicationCatalogWindow
-        {
-            Owner = this
-        };
-
-        if (window.ShowDialog() != true)
-            return;
-
-        if (!_canEdit ||
-            window.SelectedApplication is null)
-        {
-            return;
-        }
-
-        DateOnly today =
-            DateOnly.FromDateTime(DateTime.Now);
-
-        if (!PrepareStorageDay(today))
-            return;
-
-        var selected =
-            window.SelectedApplication;
-
-        long existingUsage;
+        _catalogBusy = true;
 
         try
         {
-            existingUsage =
-                _applicationStore.ReadUsage(
+            var window = new ApplicationCatalogWindow
+            {
+                Owner = this
+            };
+
+            if (window.ShowDialog() != true)
+                return;
+
+            if (!_canEdit ||
+                _closing ||
+                window.SelectedApplication is null)
+            {
+                return;
+            }
+
+            DateOnly today =
+                DateOnly.FromDateTime(DateTime.Now);
+
+            if (!await PrepareStorageDayAsync(today))
+                return;
+
+            var selected =
+                window.SelectedApplication;
+
+            long existingUsage =
+                await ReadStoredUsageAsync(
                     selected.FilePath,
                     today);
+
+            if (!_canEdit ||
+                _closing ||
+                _dayChanging ||
+                _storageDay != today ||
+                DateOnly.FromDateTime(DateTime.Now) != today)
+            {
+                return;
+            }
+
+            bool added =
+                _viewModel.TryAddApplication(selected);
+
+            if (!added)
+            {
+                MessageBox.Show(
+                    this,
+                    "Это приложение уже добавлено в список.",
+                    "TEENGUARD",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            AppRowViewModel row =
+                _viewModel.Applications.Last();
+
+            row.RestoreUsage(
+                today,
+                existingUsage);
+
+            AttachStorageRow(row);
+
+            await SaveStorageAsync();
         }
         catch (Exception ex)
         {
             ShowStorageError(ex);
-
-            return;
         }
-
-        bool added =
-            _viewModel.TryAddApplication(selected);
-
-        if (!added)
+        finally
         {
-            MessageBox.Show(
-                this,
-                "Это приложение уже добавлено в список.",
-                "TEENGUARD",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-
-            return;
+            _catalogBusy = false;
         }
-
-        AppRowViewModel row =
-            _viewModel.Applications.Last();
-
-        row.RestoreUsage(
-            today,
-            existingUsage);
-
-        AttachStorageRow(row);
-
-        SaveStorage();
     }
 
     // ==================== REMOVE APPLICATION ====================
 
-    private void RemoveApplication_Click(
-        object sender,
-        RoutedEventArgs e)
+    private async void RemoveApplication_Click(
+    object sender,
+    RoutedEventArgs e)
     {
-        if (!_canEdit)
-            return;
-
-        if (sender is not Button button)
-            return;
-
-        if (button.DataContext
-            is not AppRowViewModel application)
+        if (!_canEdit ||
+            _catalogBusy ||
+            _dayChanging ||
+            _closing)
         {
             return;
         }
 
-        MessageBoxResult result = MessageBox.Show(
-            this,
-            $"Удалить «{application.Name}» из списка TEENGUARD?",
-            "Удаление приложения",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question,
-            MessageBoxResult.No);
-
-        if (result != MessageBoxResult.Yes)
-            return;
-
-        if (!_canEdit)
-            return;
-
-        if (!SaveStorage())
-            return;
-
-        if (_viewModel.RemoveApplication(application))
+        if (sender is not Button button ||
+            button.DataContext is not AppRowViewModel application)
         {
-            DetachStorageRow(application);
+            return;
+        }
 
-            ResetUsageSample();
+        _catalogBusy = true;
 
-            SaveStorage();
+        try
+        {
+            MessageBoxResult result =
+                MessageBox.Show(
+                    this,
+                    $"Удалить «{application.Name}» из списка TEENGUARD?",
+                    "Удаление приложения",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question,
+                    MessageBoxResult.No);
+
+            if (result != MessageBoxResult.Yes ||
+                !_canEdit ||
+                _closing)
+            {
+                return;
+            }
+
+            if (!await SaveStorageAsync())
+                return;
+
+            if (!_canEdit ||
+                _closing ||
+                _dayChanging)
+            {
+                return;
+            }
+
+            if (_viewModel.RemoveApplication(application))
+            {
+                DetachStorageRow(application);
+
+                ResetUsageSample();
+
+                await SaveStorageAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowStorageError(ex);
+        }
+        finally
+        {
+            _catalogBusy = false;
         }
     }
 }

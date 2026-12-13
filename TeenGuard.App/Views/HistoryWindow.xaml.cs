@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using TeenGuard.App.ViewModels;
 using TeenGuard.Core.Persistence;
@@ -19,15 +21,24 @@ public partial class HistoryWindow : Window
 
     private readonly bool _showStatistics;
 
+    private readonly SemaphoreSlim _storageGate;
+
+    private bool _busy;
+
+    private bool _closed;
+
     public HistoryWindow(
         ApplicationStore store,
-        bool showStatistics)
+        bool showStatistics,
+        SemaphoreSlim storageGate)
     {
         InitializeComponent();
 
         _store = store;
 
         _showStatistics = showStatistics;
+
+        _storageGate = storageGate;
 
         Title = showStatistics
             ? "TEENGUARD — Статистика"
@@ -39,39 +50,74 @@ public partial class HistoryWindow : Window
 
         Description.Text = showStatistics
 
-            ? "Использование выбранных приложений " +
-              "сегодня и за последние 7 календарных дней."
+            ? "Использование приложений сегодня " +
+              "и за последние 7 календарных дней."
 
             : "Изменения правил, решения движка " +
               "и предупреждения об окончании времени.";
 
-        RefreshData();
+        Loaded += async (_, _) =>
+            await RefreshDataAsync();
+
+        Closed += (_, _) =>
+            _closed = true;
     }
 
-    private void Refresh_Click(
+    private async void Refresh_Click(
         object sender,
         RoutedEventArgs e)
     {
-        RefreshData();
+        await RefreshDataAsync();
     }
 
-    private void RefreshData()
+    private async Task RefreshDataAsync()
     {
+        if (_busy || _closed)
+            return;
+
+        _busy = true;
+
+        SummaryText.Text =
+            "Загрузка данных...";
+
+        await _storageGate.WaitAsync();
+
         try
         {
-            if (_showStatistics)
-                LoadStatistics();
-            else
-                LoadJournal();
+            var result = await Task.Run(() =>
+                _showStatistics
+
+                    ? LoadStatistics()
+
+                    : LoadJournal());
+
+            if (_closed)
+                return;
+
+            SummaryText.Text = result.Summary;
+
+            HistoryItems.ItemsSource = result.Rows;
         }
         catch (Exception ex)
         {
-            SummaryText.Text =
-                $"Ошибка загрузки: {ex.Message}";
+            if (!_closed)
+            {
+                SummaryText.Text =
+                    $"Ошибка загрузки: {ex.Message}";
+            }
+        }
+        finally
+        {
+            _storageGate.Release();
+
+            _busy = false;
         }
     }
 
-    private void LoadStatistics()
+    private (
+        string Summary,
+        HistoryDisplayRow[] Rows)
+        LoadStatistics()
     {
         DateOnly today =
             DateOnly.FromDateTime(DateTime.Now);
@@ -85,11 +131,11 @@ public partial class HistoryWindow : Window
         long totalWeek =
             statistics.Sum(x => x.WeekTicks);
 
-        SummaryText.Text =
+        string summary =
             $"Сегодня: {FormatTicks(totalToday)}" +
             $"     |     За 7 дней: {FormatTicks(totalWeek)}";
 
-        HistoryItems.ItemsSource =
+        HistoryDisplayRow[] rows =
             statistics.Select(x =>
                 new HistoryDisplayRow(
                     x.Name,
@@ -97,16 +143,21 @@ public partial class HistoryWindow : Window
                     $"Сегодня: {FormatTicks(x.TodayTicks)}",
                     $"За 7 дней: {FormatTicks(x.WeekTicks)}"))
                 .ToArray();
+
+        return (summary, rows);
     }
 
-    private void LoadJournal()
+    private (
+        string Summary,
+        HistoryDisplayRow[] Rows)
+        LoadJournal()
     {
         var events = _store.ReadEvents();
 
-        SummaryText.Text =
+        string summary =
             $"Последние события: {events.Count}";
 
-        HistoryItems.ItemsSource =
+        HistoryDisplayRow[] rows =
             events.Select(x =>
                 new HistoryDisplayRow(
                     TranslateKind(x.Kind),
@@ -114,10 +165,11 @@ public partial class HistoryWindow : Window
                     x.Name,
                     x.Details))
                 .ToArray();
+
+        return (summary, rows);
     }
 
-    private static string FormatTicks(
-        long ticks)
+    private static string FormatTicks(long ticks)
     {
         return AppRowViewModel.FormatDuration(
             TimeSpan.FromTicks(ticks));
@@ -139,8 +191,7 @@ public partial class HistoryWindow : Window
         return timestamp;
     }
 
-    private static string TranslateKind(
-        string kind)
+    private static string TranslateKind(string kind)
     {
         return kind switch
         {

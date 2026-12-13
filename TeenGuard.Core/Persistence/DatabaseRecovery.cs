@@ -227,12 +227,18 @@ public static class DatabaseRecovery
     // ==================== BACKUP ====================
 
     public static string CreateBackup(
-        string databasePath)
+    string databasePath)
+    {
+        return CreateBackup(
+            databasePath,
+            GetBackupDirectory(databasePath));
+    }
+
+    public static string CreateBackup(
+        string databasePath,
+        string directory)
     {
         Verify(databasePath);
-
-        string directory =
-            GetBackupDirectory(databasePath);
 
         Directory.CreateDirectory(directory);
 
