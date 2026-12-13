@@ -362,6 +362,36 @@
                                                TextWrapping="Wrap"
                                                Margin="0,8,0,0"/>
 
+                                    <TextBlock Text="Application Launch Control"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="14"
+                                                       Margin="0,18,0,8"/>
+
+                                    <TextBlock Text="Учётная запись Windows для проверки"
+                                               Style="{StaticResource MutedText}"/>
+
+                                    <TextBox x:Name="LaunchTestUserText"
+                                             IsEnabled="False"
+                                             Margin="0,6,0,0"/>
+
+                                    <TextBlock Text="Оставь пустым для текущего пользователя."
+                                               Style="{StaticResource MutedText}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,8"/>
+
+                                    <Button x:Name="LaunchPolicyButton"
+                                            Content="Проверить запуск EXE"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left"
+                                            IsEnabled="False"
+                                            Click="LaunchPolicy_Click"/>
+
+                                    <TextBlock x:Name="LaunchPolicyStatusText"
+                                               Text="Системная проверка запуска не выполнялась."
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"/>
+
                                 </StackPanel>
 
                             </Border>

@@ -416,6 +416,28 @@ public partial class MainWindow : Window
             _screenTimeInitialized &&
             !_closing;
 
+        LaunchPolicyButton.IsEnabled =
+            _canEdit &&
+            !_closing &&
+            !_launchPolicyRunning;
+
+        LaunchTestUserText.IsEnabled =
+            _canEdit &&
+            !_closing &&
+            !_launchPolicyRunning;
+
+        if (!_canEdit)
+        {
+            LaunchTestUserText.Clear();
+
+            LaunchPolicyStatusText.Text =
+                "Системная диагностика доступна родителям.";
+
+            LaunchPolicyStatusText.Foreground =
+                (System.Windows.Media.Brush)
+                    FindResource("MutedBrush");
+        }
+
         if (!_canEdit)
         {
             AppLockerStatusText.Text =
