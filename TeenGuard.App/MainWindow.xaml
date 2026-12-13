@@ -339,6 +339,33 @@
                                        TextWrapping="Wrap"
                                        Margin="0,8,0,0"/>
 
+                            <Border Background="{StaticResource Honeydew}"
+                                    CornerRadius="10"
+                                    Padding="12"
+                                    Margin="0,12,0,0">
+
+                                <StackPanel>
+
+                                    <TextBlock Text="Graceful Shutdown"
+                                               FontWeight="SemiBold"
+                                               FontSize="14"/>
+
+                                    <CheckBox x:Name="GracefulCloseToggle"
+                                              Content="Тестировать закрытие приложений"
+                                              IsEnabled="False"
+                                              Click="GracefulCloseToggle_Click"
+                                              Margin="0,12,0,0"/>
+
+                                    <TextBlock x:Name="ShutdownStatusText"
+                                               Text="Тестовый режим закрытия отключён."
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"/>
+
+                                </StackPanel>
+
+                            </Border>
+
                         </StackPanel>
 
                         <Border Grid.Column="1"

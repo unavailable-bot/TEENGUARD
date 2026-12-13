@@ -411,6 +411,11 @@ public partial class MainWindow : Window
             !_closing &&
             !_appLockerDiagnosticRunning;
 
+        GracefulCloseToggle.IsEnabled =
+            _canEdit &&
+            _screenTimeInitialized &&
+            !_closing;
+
         if (!_canEdit)
         {
             AppLockerStatusText.Text =

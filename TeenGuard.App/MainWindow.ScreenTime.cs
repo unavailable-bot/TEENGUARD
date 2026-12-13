@@ -330,6 +330,9 @@ public partial class MainWindow
                 }
             }
 
+            EvaluateGracefulShutdown(
+                currentApplication);
+
             CheckpointStorage();
         }
         catch (Exception ex)
