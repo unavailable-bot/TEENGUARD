@@ -406,6 +406,22 @@ public partial class MainWindow : Window
             !_closing &&
             !_enforcementPreviewRunning;
 
+        AppLockerDiagnosticButton.IsEnabled =
+            _canEdit &&
+            !_closing &&
+            !_appLockerDiagnosticRunning;
+
+        if (!_canEdit)
+        {
+            AppLockerStatusText.Text =
+                "AppLocker: системная диагностика " +
+                "доступна родителям.";
+
+            AppLockerStatusText.Foreground =
+                (System.Windows.Media.Brush)
+                    FindResource("MutedBrush");
+        }
+
         if (!_canEdit)
         {
             EnforcementPreviewText.Text =
