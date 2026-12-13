@@ -16,7 +16,7 @@ public partial class MainWindow
     private readonly GracefulCloseGate _closeGate =
         new();
 
-    private readonly ShutdownMode _shutdownMode =
+    private readonly TeenGuard.Core.Enforcement.ShutdownMode _shutdownMode =
         new();
 
     private bool _shutdownRequestRunning;
