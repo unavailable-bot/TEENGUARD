@@ -52,17 +52,10 @@ public partial class MainWindow
     {
         try
         {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "TeenGuard",
-                "Development");
-
-            string path =
-                Path.Combine(directory, "teenguard.db");
+            string path = StoragePaths.DatabasePath;
 
             string settingsPath =
-                Path.Combine(directory, "backup-settings.json");
+                StoragePaths.BackupSettingsPath;
 
             _databasePath = path;
 

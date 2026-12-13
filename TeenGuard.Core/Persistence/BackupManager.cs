@@ -13,19 +13,7 @@ public static class BackupManager
 
     public static string[] GetDefaultDirectories()
     {
-        return
-        [
-            Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "TeenGuard",
-                "Backups"),
-
-            Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.UserProfile),
-                "TeenGuard Backups")
-        ];
+        return StoragePaths.GetBackupDirectories();
     }
 
     private static FileInfo[] ListCopies(string directory)

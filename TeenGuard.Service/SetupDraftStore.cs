@@ -1,22 +1,16 @@
 ﻿using System.Text.Json;
 using TeenGuard.Core.Contracts;
+using TeenGuard.Core.Persistence;
 
 namespace TeenGuard.Service;
 
 public sealed class SetupDraftStore
 {
     private readonly string _directory =
-        Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder
-                    .LocalApplicationData),
-            "TeenGuard",
-            "Development");
+        StoragePaths.DevelopmentDirectory;
 
     private string FilePath =>
-        Path.Combine(
-            _directory,
-            "setup-draft.json");
+        StoragePaths.SetupDraftPath;
 
     public async Task<SetupDraft?> GetAsync(
         CancellationToken cancellationToken)

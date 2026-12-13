@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text.Json;
 using TeenGuard.Core.Contracts;
+using TeenGuard.Core.Persistence;
 using TeenGuard.Core.Security;
 
 namespace TeenGuard.Service;
@@ -29,22 +30,13 @@ public sealed class ProfileStore
         };
 
     private readonly string _directory =
-        Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder
-                    .LocalApplicationData),
-            "TeenGuard",
-            "Development");
+        StoragePaths.DevelopmentDirectory;
 
     private string FilePath =>
-        Path.Combine(
-            _directory,
-            "profiles.dat");
+        StoragePaths.ProfilesPath;
 
     private string LegacyFilePath =>
-        Path.Combine(
-            _directory,
-            "profiles.json");
+        StoragePaths.LegacyProfilesPath;
 
     public ProfileState? Load()
     {

@@ -401,6 +401,18 @@ public partial class MainWindow : Window
         SettingsNavButton.IsEnabled =
             _canEdit && !_closing;
 
+        EnforcementPreviewButton.IsEnabled =
+            _canEdit &&
+            !_closing &&
+            !_enforcementPreviewRunning;
+
+        if (!_canEdit)
+        {
+            EnforcementPreviewText.Text =
+                "PREVIEW MODE — " +
+                "системное применение не подключено.";
+        }
+
         BackupStatusText.Visibility =
             isParent
 
