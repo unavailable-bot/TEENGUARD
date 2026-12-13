@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using TeenGuard.App.Services;
 using TeenGuard.App.ViewModels;
+using TeenGuard.Core.Contracts;
 using TeenGuard.Core.Enforcement;
 
 namespace TeenGuard.App;
@@ -13,9 +16,47 @@ public partial class MainWindow
     private readonly GracefulCloseGate _closeGate =
         new();
 
-    private bool _gracefulShutdownEnabled;
+    private readonly ShutdownMode _shutdownMode =
+        new();
 
     private bool _shutdownRequestRunning;
+
+    private bool _emergencyBusy;
+
+    private CancellationTokenSource?
+        _shutdownRequestCancellation;
+
+    private Task<GracefulShutdownResult>?
+        _shutdownRequestTask;
+
+    // ==================== UI PERMISSIONS ====================
+
+    private void RefreshShutdownControls()
+    {
+        bool available =
+            _canEdit &&
+            _screenTimeInitialized &&
+            !_closing &&
+            !_closed &&
+            !_emergencyBusy;
+
+        GracefulCloseToggle.IsEnabled =
+            available &&
+            !_shutdownMode.IsEmergency;
+
+        GracefulCloseToggle.IsChecked =
+            _shutdownMode.CanRequestClose;
+
+        EmergencyModeButton.IsEnabled =
+            available;
+
+        EmergencyModeButton.Content =
+            _shutdownMode.IsEmergency
+
+                ? "Завершить аварийный режим"
+
+                : "Аварийно отключить ограничения";
+    }
 
     // ==================== TEST MODE ====================
 
@@ -23,28 +64,191 @@ public partial class MainWindow
         object sender,
         RoutedEventArgs e)
     {
-        if (!_canEdit ||
-            !_screenTimeInitialized ||
-            _closing ||
-            _closed)
+        bool authorized =
+            _canEdit &&
+            _screenTimeInitialized &&
+            !_closing &&
+            !_closed &&
+            !_emergencyBusy;
+
+        bool enabled =
+            GracefulCloseToggle.IsChecked == true;
+
+        if (!_shutdownMode.TrySetTestMode(
+                enabled,
+                authorized))
         {
-            GracefulCloseToggle.IsChecked =
-                _gracefulShutdownEnabled;
+            RefreshShutdownControls();
 
             return;
         }
 
-        _gracefulShutdownEnabled =
-            GracefulCloseToggle.IsChecked == true;
+        if (!enabled)
+        {
+            _shutdownRequestCancellation?.Cancel();
+        }
 
         _closeGate.Reset();
 
         ShutdownStatusText.Text =
-            _gracefulShutdownEnabled
+            _shutdownMode.CanRequestClose
 
                 ? "Тестовый режим закрытия активен."
 
                 : "Тестовый режим закрытия отключён.";
+
+        RefreshShutdownControls();
+    }
+
+    // ==================== EMERGENCY MODE ====================
+
+    private async void EmergencyMode_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (!_canEdit ||
+            !_screenTimeInitialized ||
+            _closing ||
+            _closed ||
+            _emergencyBusy)
+        {
+            return;
+        }
+
+        string? token = _sessionToken;
+
+        if (string.IsNullOrEmpty(token))
+            return;
+
+        _emergencyBusy = true;
+
+        RefreshShutdownControls();
+
+        EmergencyModeStatusText.Text =
+            "Проверка родительской авторизации...";
+
+        try
+        {
+            ServiceResponse response =
+                await _serviceClient.SendProfileAsync(
+                    ProfileCommands.GetSession,
+
+                    new ProfileRequest(
+                        SessionToken: token));
+
+            if (_closing ||
+                _closed ||
+                !_canEdit ||
+                _sessionToken != token)
+            {
+                if (!_closed)
+                {
+                    EmergencyModeStatusText.Text =
+                        "Родительская сессия изменилась.";
+                }
+
+                return;
+            }
+
+            bool authorized =
+                response.Success &&
+
+                response.Profile?.VerifiedProfile?.Role
+                    is ProfileRole.Owner or ProfileRole.Parent;
+
+            if (!authorized)
+            {
+                EmergencyModeStatusText.Text =
+                    "Родительские полномочия не подтверждены.";
+
+                ClearSession();
+
+                return;
+            }
+
+            if (_shutdownMode.IsEmergency)
+            {
+                _shutdownMode.TryClearEmergency(
+                    authorized);
+
+                _closeGate.Reset();
+
+                ShutdownStatusText.Text =
+                    "Тестовый режим закрытия отключён.";
+
+                EmergencyModeStatusText.Text =
+                    "Аварийный режим завершён. " +
+                    "Включите ограничения вручную.";
+
+                return;
+            }
+
+            // Prevent new close requests.
+
+            _shutdownMode.TrySuspend(authorized);
+
+            _closeGate.Reset();
+
+            // Cancel the pending operation.
+
+            _shutdownRequestCancellation?.Cancel();
+
+            Task<GracefulShutdownResult>? pending =
+                _shutdownRequestTask;
+
+            if (pending is not null)
+            {
+                try
+                {
+                    await pending;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Expected cancellation.
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"[TeenGuard.Emergency] {ex}");
+                }
+            }
+
+            if (_closing || _closed)
+                return;
+
+            ShutdownStatusText.Text =
+                "Запросы на закрытие отключены.";
+
+            EmergencyModeStatusText.Text =
+                "АВАРИЙНЫЙ РЕЖИМ АКТИВЕН. " +
+                "Учёт времени продолжается.";
+
+            Debug.WriteLine(
+                "[TeenGuard.Emergency] Enabled");
+
+            CheckpointStorage(force: true);
+        }
+        catch (Exception ex)
+        {
+            if (!_closed && !_closing)
+            {
+                EmergencyModeStatusText.Text =
+                    "Ошибка операции. Текущий режим: " +
+                    _shutdownMode.State;
+            }
+
+            Debug.WriteLine(
+                $"[TeenGuard.Emergency] {ex}");
+        }
+        finally
+        {
+            _emergencyBusy = false;
+
+            if (!_closed && !_closing)
+            {
+                RefreshShutdownControls();
+            }
+        }
     }
 
     // ==================== RULE CHECK ====================
@@ -52,7 +256,7 @@ public partial class MainWindow
     private async void EvaluateGracefulShutdown(
         AppRowViewModel? currentApplication)
     {
-        if (!_gracefulShutdownEnabled ||
+        if (!_shutdownMode.CanRequestClose ||
             !_trackingEnabled ||
             _sessionLocked ||
             _systemSuspended ||
@@ -78,29 +282,37 @@ public partial class MainWindow
             return;
         }
 
-        string path =
-            currentApplication.FilePath;
+        string path = currentApplication.FilePath;
 
-        string name =
-            currentApplication.Name;
+        string name = currentApplication.Name;
 
         if (!_closeGate.TryBegin(path))
             return;
 
         _shutdownRequestRunning = true;
 
+        using var cancellation =
+            new CancellationTokenSource();
+
+        _shutdownRequestCancellation = cancellation;
+
         ShutdownStatusText.Text =
             $"{name}: запрос на завершение.";
 
         try
         {
+            _shutdownRequestTask =
+                GracefulShutdownService.RequestAsync(
+                    path,
+                    cancellation.Token);
+
             GracefulShutdownResult result =
-                await GracefulShutdownService
-                    .RequestAsync(path);
+                await _shutdownRequestTask;
 
             if (_closed ||
                 _closing ||
-                !_gracefulShutdownEnabled)
+                cancellation.IsCancellationRequested ||
+                !_shutdownMode.CanRequestClose)
             {
                 return;
             }
@@ -127,9 +339,17 @@ public partial class MainWindow
 
             CheckpointStorage(force: true);
         }
+        catch (OperationCanceledException)
+            when (cancellation.IsCancellationRequested)
+        {
+            // Emergency or normal cancellation.
+        }
         catch (Exception ex)
         {
-            if (!_closed && !_closing)
+            if (!_closed &&
+                !_closing &&
+                !cancellation.IsCancellationRequested &&
+                _shutdownMode.CanRequestClose)
             {
                 ShutdownStatusText.Text =
                     $"{name}: ошибка завершения приложения.";
@@ -140,6 +360,10 @@ public partial class MainWindow
         }
         finally
         {
+            _shutdownRequestTask = null;
+
+            _shutdownRequestCancellation = null;
+
             _shutdownRequestRunning = false;
         }
     }

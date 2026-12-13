@@ -43,6 +43,11 @@ public static class StoragePaths
             RootDirectory,
             "Backups");
 
+    public static string RunMarkerPath =>
+    Path.Combine(
+        DevelopmentDirectory,
+        "session-in-progress.dat");
+
     public static string SecondaryBackupDirectory =>
         Path.Combine(
             Environment.GetFolderPath(

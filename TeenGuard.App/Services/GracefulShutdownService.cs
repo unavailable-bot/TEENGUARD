@@ -26,15 +26,23 @@ public static class GracefulShutdownService
         out uint processId);
 
     public static Task<GracefulShutdownResult> RequestAsync(
-        string expectedPath)
+        string expectedPath,
+        CancellationToken cancellationToken = default)
     {
-        return Task.Run(() =>
-            RequestCoreAsync(expectedPath));
+        return Task.Run(
+            () => RequestCoreAsync(
+                expectedPath,
+                cancellationToken),
+            cancellationToken);
     }
 
     private static async Task<GracefulShutdownResult>
-        RequestCoreAsync(string expectedPath)
+        RequestCoreAsync(
+            string expectedPath,
+            CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!Path.IsPathFullyQualified(expectedPath))
         {
             return GracefulShutdownResult.TargetNotSupported;
@@ -111,6 +119,8 @@ public static class GracefulShutdownService
             return GracefulShutdownResult.TargetChanged;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         bool requested = process.CloseMainWindow();
 
         if (!requested)
@@ -121,8 +131,10 @@ public static class GracefulShutdownService
         // Wait asynchronously for normal application exit.
 
         using var timeout =
-            new CancellationTokenSource(
-                TimeSpan.FromSeconds(5));
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
 
         try
         {
@@ -132,6 +144,7 @@ public static class GracefulShutdownService
             return GracefulShutdownResult.Exited;
         }
         catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
         {
             return GracefulShutdownResult.CloseRequested;
         }

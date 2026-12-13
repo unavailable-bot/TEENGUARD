@@ -71,7 +71,8 @@ public partial class MainWindow : Window
         if (_startupTask is not null)
             return;
 
-        _startupTask = InitializeStorageAsync();
+        _startupTask =
+            InitializeStorageWithRunMarkerAsync();
 
         bool initialized =
             await _startupTask;
@@ -84,6 +85,8 @@ public partial class MainWindow : Window
             StatisticsNavButton.IsEnabled = true;
 
             InitializeScreenTime();
+
+            RefreshShutdownControls();
 
             CheckpointStorage(force: true);
         }
@@ -106,6 +109,8 @@ public partial class MainWindow : Window
             return;
 
         _closing = true;
+
+        _shutdownRequestCancellation?.Cancel();
 
         IsEnabled = false;
 
@@ -133,6 +138,11 @@ public partial class MainWindow : Window
                 bool saved =
                     await SaveStorageAsync(
                         forceBackup: true);
+
+                if (saved)
+                {
+                    await CompleteRunMarkerAsync();
+                }
 
                 if (!saved)
                 {
@@ -411,10 +421,7 @@ public partial class MainWindow : Window
             !_closing &&
             !_appLockerDiagnosticRunning;
 
-        GracefulCloseToggle.IsEnabled =
-            _canEdit &&
-            _screenTimeInitialized &&
-            !_closing;
+        RefreshShutdownControls();
 
         LaunchPolicyButton.IsEnabled =
             _canEdit &&
