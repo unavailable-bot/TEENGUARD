@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+    <Package
+        Name="TEENGUARD Alpha Lab"
+        Manufacturer="TEENGUARD"
+        Version="0.1.0"
+        UpgradeCode="A70C8E39-29F4-4A21-8B63-CB52B4D9A710"
+        Scope="perMachine"
+        InstallerVersion="500">
+
+        <MajorUpgrade
+            DowngradeErrorMessage="Уже установлена более новая версия TEENGUARD."/>
+
+        <MediaTemplate EmbedCab="yes"/>
+
+        <!-- ================= DIRECTORIES ================= -->
+
+        <StandardDirectory Id="ProgramFiles64Folder">
+
+            <Directory Id="INSTALLFOLDER"
+                       Name="TEENGUARD Alpha Lab">
+
+                <Directory Id="APPDIR"
+                           Name="App"/>
+
+                <Directory Id="SERVICEDIR"
+                           Name="Service"/>
+
+            </Directory>
+
+        </StandardDirectory>
+
+        <StandardDirectory Id="ProgramMenuFolder"/>
+
+        <!-- ================= FEATURES ================= -->
+
+        <Feature Id="MainFeature"
+                 Title="TEENGUARD"
+                 Level="1">
+
+            <ComponentGroupRef Id="ApplicationFiles"/>
+
+            <ComponentGroupRef Id="ServiceFiles"/>
+
+        </Feature>
+
+    </Package>
+
+    <!-- ================= WPF APPLICATION ================= -->
+
+    <Fragment>
+
+        <ComponentGroup Id="ApplicationFiles"
+                        Directory="APPDIR">
+
+            <Component Id="MainApplication"
+                       Guid="*">
+
+                <File Id="MainApplicationExe"
+                      Source="Payload\App\TeenGuard.App.exe"
+                      KeyPath="yes">
+
+                    <Shortcut
+                        Id="MainApplicationShortcut"
+                        Directory="ProgramMenuFolder"
+                        Name="TEENGUARD Alpha Lab"
+                        Arguments="--installed-admin"
+                        WorkingDirectory="APPDIR"
+                        Advertise="yes"/>
+
+                </File>
+
+            </Component>
+
+            <Files Include="Payload\App\**">
+
+                <Exclude
+                    Files="Payload\App\TeenGuard.App.exe"/>
+
+            </Files>
+
+        </ComponentGroup>
+
+    </Fragment>
+
+    <!-- ================= WINDOWS SERVICE ================= -->
+
+    <Fragment>
+
+        <ComponentGroup Id="ServiceFiles"
+                        Directory="SERVICEDIR">
+
+            <Component Id="MainService"
+                       Guid="*">
+
+                <File Id="MainServiceExe"
+                      Source="Payload\Service\TeenGuard.Service.exe"
+                      KeyPath="yes"/>
+
+                <ServiceInstall
+                    Id="InstallTeenGuardService"
+                    Name="TeenGuard.AdminLab"
+                    DisplayName="TEENGUARD Admin Lab"
+                    Description="TEENGUARD Alpha administrative laboratory service."
+                    Type="ownProcess"
+                    Start="auto"
+                    ErrorControl="normal"
+                    Account="NT AUTHORITY\LocalService"
+                    Arguments="--admin-lab"
+                    Vital="yes"/>
+
+                <ServiceControl
+                    Id="ControlTeenGuardService"
+                    Name="TeenGuard.AdminLab"
+                    Start="install"
+                    Stop="both"
+                    Remove="uninstall"
+                    Wait="yes"/>
+
+            </Component>
+
+            <Files Include="Payload\Service\**">
+
+                <Exclude
+                    Files="Payload\Service\TeenGuard.Service.exe"/>
+
+            </Files>
+
+        </ComponentGroup>
+
+    </Fragment>
+
+</Wix>
