@@ -2,11 +2,16 @@
 
 public static class StoragePaths
 {
+    private static bool _installedAdminLab;
+
     public static string RootDirectory =>
         Path.Combine(
             Environment.GetFolderPath(
                 Environment.SpecialFolder.LocalApplicationData),
-            "TeenGuard");
+            "TeenGuard",
+            _installedAdminLab
+                ? "InstalledAdminLab"
+                : string.Empty);
 
     public static string DevelopmentDirectory =>
         Path.Combine(
@@ -52,7 +57,15 @@ public static class StoragePaths
         Path.Combine(
             Environment.GetFolderPath(
                 Environment.SpecialFolder.UserProfile),
-            "TeenGuard Backups");
+
+            _installedAdminLab
+                ? "TeenGuard AdminLab Backups"
+                : "TeenGuard Backups");
+
+    public static void ConfigureInstalledAdminLab()
+    {
+        _installedAdminLab = true;
+    }
 
     public static string[] GetBackupDirectories()
     {

@@ -112,6 +112,8 @@ public partial class MainWindow : Window
 
         _shutdownRequestCancellation?.Cancel();
 
+        _policyReviewCancellation?.Cancel();
+
         IsEnabled = false;
 
         _usageTimer.Stop();
@@ -248,11 +250,21 @@ public partial class MainWindow : Window
     private void ShowOnline(bool draftSaved)
     {
         ConnectionTitle.Text =
-            "TeenGuard.Service подключён";
+            ServiceClient.IsInstalledAdminLab
+
+                ? "TeenGuard.AdminLab подключён"
+
+                : "TeenGuard.Service подключён";
 
         ConnectionDetails.Text =
-            "Локальный IPC работает. " +
-            "Системные ограничения не применяются.";
+            ServiceClient.IsInstalledAdminLab
+
+                ? "Установленная служба · административный IPC. " +
+                  "Лабораторные данные. " +
+                  "Системные ограничения не применяются автоматически."
+
+                : "Локальный IPC работает. " +
+                  "Системные ограничения не применяются.";
 
         ConnectionBadge.Text = "ONLINE";
 
@@ -432,6 +444,14 @@ public partial class MainWindow : Window
             _canEdit &&
             !_closing &&
             !_launchPolicyRunning;
+
+        RefreshPolicyReviewControls();
+
+        if (!_canEdit)
+        {
+            PolicyReviewStatusText.Text =
+                "Системная диагностика доступна родителям.";
+        }
 
         if (!_canEdit)
         {

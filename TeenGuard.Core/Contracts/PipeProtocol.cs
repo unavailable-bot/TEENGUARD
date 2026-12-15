@@ -10,6 +10,9 @@ public static class PipeProtocol
     public const string PipeName =
         "TeenGuard.Development.v1";
 
+    public const string InstalledAdminPipeName =
+        "TeenGuard.AdminLab.v1";
+
     public const int MaxPayloadBytes =
         16 * 1024;
 

@@ -430,6 +430,24 @@
                                                TextWrapping="Wrap"
                                                Margin="0,8,0,0"/>
 
+                                    <TextBlock Text="Согласование системных ограничений"
+                                               FontWeight="SemiBold"
+                                               FontSize="14"
+                                               Margin="0,18,0,8"/>
+
+                                    <Button x:Name="PolicyReviewButton"
+                                            Content="Проверить все системные ограничения"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left"
+                                            IsEnabled="False"
+                                            Click="PolicyReview_Click"/>
+
+                                    <TextBlock x:Name="PolicyReviewStatusText"
+                                               Text="Проверка не выполнялась."
+                                               Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"/>
+
                                 </StackPanel>
 
                             </Border>

@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using TeenGuard.Core.Contracts;
@@ -8,6 +9,11 @@ namespace TeenGuard.App.Services;
 
 public sealed class ServiceClient
 {
+    public static bool IsInstalledAdminLab =>
+    Environment.GetCommandLineArgs().Contains(
+        "--installed-admin",
+        StringComparer.OrdinalIgnoreCase);
+
     public Task<ServiceResponse> GetStatusAsync(
         CancellationToken cancellationToken = default)
     {
@@ -55,17 +61,14 @@ public sealed class ServiceClient
 
         timeout.CancelAfter(15000);
 
-        using var pipe =
-            new NamedPipeClientStream(
-                ".",
-                PipeProtocol.PipeName,
-                PipeDirection.InOut,
-                PipeOptions.Asynchronous |
-                PipeOptions.CurrentUserOnly);
+        using var pipe = CreateClientPipe();
 
         await pipe.ConnectAsync(
             2500,
-            timeout.Token);
+            timeout.Token)
+            .ConfigureAwait(false);
+
+        VerifyServerOwner(pipe);
 
         await PipeProtocol.WriteAsync(
             pipe,
@@ -86,5 +89,50 @@ public sealed class ServiceClient
         }
 
         return response;
+    }
+
+    private static NamedPipeClientStream CreateClientPipe()
+    {
+        if (!IsInstalledAdminLab)
+        {
+            return new NamedPipeClientStream(
+                ".",
+                PipeProtocol.PipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous |
+                PipeOptions.CurrentUserOnly);
+        }
+
+        return new NamedPipeClientStream(
+            ".",
+            PipeProtocol.InstalledAdminPipeName,
+            PipeAccessRights.ReadWrite |
+            PipeAccessRights.ReadPermissions |
+            PipeAccessRights.Synchronize,
+            PipeOptions.Asynchronous,
+            TokenImpersonationLevel.Identification,
+            HandleInheritability.None);
+    }
+
+    private static void VerifyServerOwner(
+        NamedPipeClientStream pipe)
+    {
+        if (!IsInstalledAdminLab)
+            return;
+
+        var expectedOwner = new SecurityIdentifier(
+            WellKnownSidType.LocalServiceSid,
+            null);
+
+        var actualOwner = pipe
+            .GetAccessControl()
+            .GetOwner(typeof(SecurityIdentifier))
+            as SecurityIdentifier;
+
+        if (!expectedOwner.Equals(actualOwner))
+        {
+            throw new UnauthorizedAccessException(
+                "Не удалось подтвердить владельца IPC.");
+        }
     }
 }

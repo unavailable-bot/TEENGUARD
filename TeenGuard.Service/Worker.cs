@@ -1,6 +1,9 @@
-using System.IO.Pipes;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using TeenGuard.Core.Contracts;
 
 namespace TeenGuard.Service;
@@ -35,14 +38,7 @@ public sealed class Worker : BackgroundService
         {
             try
             {
-                using var pipe =
-                    new NamedPipeServerStream(
-                        PipeProtocol.PipeName,
-                        PipeDirection.InOut,
-                        maxNumberOfServerInstances: 1,
-                        PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous |
-                        PipeOptions.CurrentUserOnly);
+                using var pipe = CreateServerPipe();
 
                 await pipe.WaitForConnectionAsync(
                     stoppingToken);
@@ -211,5 +207,69 @@ public sealed class Worker : BackgroundService
                 "Не удалось прочитать или сохранить конфигурацию.",
                 false);
         }
+    }
+
+    private static NamedPipeServerStream CreateServerPipe()
+    {
+        if (!WindowsServiceHelpers.IsWindowsService())
+        {
+            return new NamedPipeServerStream(
+                PipeProtocol.PipeName,
+                PipeDirection.InOut,
+                maxNumberOfServerInstances: 1,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous |
+                PipeOptions.CurrentUserOnly);
+        }
+
+        var serviceSid = new SecurityIdentifier(
+            WellKnownSidType.LocalServiceSid,
+            null);
+
+        var administratorsSid = new SecurityIdentifier(
+            WellKnownSidType.BuiltinAdministratorsSid,
+            null);
+
+        var networkSid = new SecurityIdentifier(
+            WellKnownSidType.NetworkSid,
+            null);
+
+        var security = new PipeSecurity();
+
+        security.SetAccessRuleProtection(
+            isProtected: true,
+            preserveInheritance: false);
+
+        security.SetOwner(serviceSid);
+
+        security.AddAccessRule(
+            new PipeAccessRule(
+                networkSid,
+                PipeAccessRights.FullControl,
+                AccessControlType.Deny));
+
+        security.AddAccessRule(
+            new PipeAccessRule(
+                serviceSid,
+                PipeAccessRights.FullControl,
+                AccessControlType.Allow));
+
+        security.AddAccessRule(
+            new PipeAccessRule(
+                administratorsSid,
+                PipeAccessRights.ReadWrite |
+                PipeAccessRights.ReadPermissions |
+                PipeAccessRights.Synchronize,
+                AccessControlType.Allow));
+
+        return NamedPipeServerStreamAcl.Create(
+            PipeProtocol.InstalledAdminPipeName,
+            PipeDirection.InOut,
+            maxNumberOfServerInstances: 1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous,
+            inBufferSize: 4096,
+            outBufferSize: 4096,
+            pipeSecurity: security);
     }
 }
