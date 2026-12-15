@@ -72,6 +72,8 @@ public partial class App : Application
             return;
         }
 
+        MouseWheelRouting.Register();
+
         base.OnStartup(e);
     }
 

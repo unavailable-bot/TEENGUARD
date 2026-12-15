@@ -6,10 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\TeenGuard.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TeenGuard.Core\TeenGuard.Core.csproj" />
+    <Resource Include="Assets\TeenGuard.ico" />
   </ItemGroup>
 
 </Project>

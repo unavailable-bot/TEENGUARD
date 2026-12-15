@@ -14,6 +14,12 @@
             DowngradeErrorMessage="Уже установлена более новая версия TEENGUARD."/>
 
         <MediaTemplate EmbedCab="yes"/>
+		
+		<Icon Id="TGApp.exe"
+      SourceFile="..\TeenGuard.App\Assets\TeenGuard.ico"/>
+
+		<Property Id="ARPPRODUCTICON"
+				  Value="TGApp.exe"/>
 
         <!-- ================= DIRECTORIES ================= -->
 
@@ -68,7 +74,9 @@
                         Name="TEENGUARD Alpha Lab"
                         Arguments="--installed-admin"
                         WorkingDirectory="APPDIR"
-                        Advertise="yes"/>
+                        Advertise="yes"
+						Icon="TGApp.exe"
+						IconIndex="0"/>
 
                 </File>
 

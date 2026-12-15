@@ -249,6 +249,13 @@ public partial class MainWindow : Window
 
     private void ShowOnline(bool draftSaved)
     {
+        ServiceModeText.Text =
+            ServiceClient.IsInstalledAdminLab
+
+                ? "Системная служба Windows"
+
+                : "Режим разработки";
+
         ConnectionTitle.Text =
             ServiceClient.IsInstalledAdminLab
 
@@ -278,14 +285,16 @@ public partial class MainWindow : Window
             ConnectionDot.Fill;
 
         SetupStateText.Text = draftSaved
-            ? "Черновик сохранён"
-            : "Настройка не завершена";
+            ? "Первичная настройка сохранена"
+            : "Требуется первоначальная настройка";
 
         SetupButton.IsEnabled = !draftSaved;
 
-        SetupButton.Content = draftSaved
-            ? "Черновик настройки сохранён"
-            : "Первоначальная настройка";
+        SetupButton.Content = "Первоначальная настройка";
+
+        SetupButton.Visibility = draftSaved
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     private void ShowOffline()
@@ -320,6 +329,8 @@ public partial class MainWindow : Window
 
         SetupButton.IsEnabled = false;
 
+        SetupButton.Visibility = Visibility.Collapsed;
+
         SetupButton.Content =
             "Первоначальная настройка";
     }
@@ -347,6 +358,8 @@ public partial class MainWindow : Window
             "Состояние неизвестно";
 
         SetupButton.IsEnabled = false;
+
+        SetupButton.Visibility = Visibility.Collapsed;
     }
 
     private async Task RefreshActiveSessionAsync()
@@ -407,6 +420,25 @@ public partial class MainWindow : Window
         _canEdit =
             isParent &&
             _applicationStore is not null;
+
+        bool diagnosticsRequested =
+            Environment.GetCommandLineArgs().Contains(
+                "--diagnostics",
+                StringComparer.OrdinalIgnoreCase);
+
+        DiagnosticsPanel.Visibility =
+            _canEdit && diagnosticsRequested
+
+                ? Visibility.Visible
+
+                : Visibility.Collapsed;
+
+        EmergencyPanel.Visibility =
+            _canEdit
+
+                ? Visibility.Visible
+
+                : Visibility.Collapsed;
 
         ActiveProfileText.Text =
             profile?.Label
