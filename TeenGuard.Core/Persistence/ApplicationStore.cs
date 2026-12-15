@@ -514,6 +514,153 @@ public sealed class ApplicationStore
         transaction.Commit();
     }
 
+    public void SaveRule(
+    ManagedApplicationRule settings,
+    DateTime localNow)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (string.IsNullOrWhiteSpace(settings.FilePath) ||
+            !Path.IsPathFullyQualified(settings.FilePath))
+        {
+            throw new ArgumentException(
+                "Необходимо указать полный путь к EXE.");
+        }
+
+        string path = Path.GetFullPath(settings.FilePath);
+
+        if (!string.Equals(
+                Path.GetExtension(path),
+                ".exe",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                "Поддерживаются только EXE-файлы.");
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.Name))
+        {
+            throw new ArgumentException(
+                "Название приложения не задано.");
+        }
+
+        if (settings.LimitMinutes is < 1 or > 1440)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings.LimitMinutes));
+        }
+
+        if (settings.BlockStart.HasValue !=
+            settings.BlockEnd.HasValue)
+        {
+            throw new ArgumentException(
+                "Расписание заполнено не полностью.");
+        }
+
+        DailyBlockWindow? blockWindow = null;
+
+        if (settings.BlockStart is TimeOnly start &&
+            settings.BlockEnd is TimeOnly end)
+        {
+            if (start == end)
+            {
+                throw new ArgumentException(
+                    "Начало и конец расписания совпадают.");
+            }
+
+            blockWindow = new DailyBlockWindow(start, end);
+        }
+
+        DateOnly today = DateOnly.FromDateTime(localNow);
+
+        string key = Key(path);
+
+        using var connection = Open();
+
+        using var transaction =
+            connection.BeginTransaction();
+
+        long usedTicks;
+
+        using (var command = Command(
+                   connection,
+                   transaction,
+                   """
+               SELECT used_ticks
+               FROM daily_usage
+               WHERE path_key = $key
+                 AND day = $day;
+               """,
+                   ("$key", key),
+                   ("$day", DayText(today))))
+        {
+            usedTicks = Convert.ToInt64(
+                command.ExecuteScalar() ?? 0L);
+        }
+
+        var rule = new AppRule(
+            IsEnabled: settings.ControlEnabled,
+            IsManuallyBlocked: settings.ManualBlocked,
+            DailyLimit: TimeSpan.FromMinutes(
+                settings.LimitMinutes),
+            BlockWindow: blockWindow);
+
+        RuleDecision decision = RuleEngine.Evaluate(
+            rule,
+            TimeSpan.FromTicks(usedTicks),
+            TimeOnly.FromDateTime(localNow));
+
+        var application = new StoredApplication(
+            FilePath: path,
+            Name: settings.Name.Trim(),
+            Executable: Path.GetFileName(path),
+            Publisher: settings.Publisher ?? string.Empty,
+            LimitMinutes: settings.LimitMinutes,
+            ControlEnabled: settings.ControlEnabled,
+            ManualBlocked: settings.ManualBlocked,
+            BlockStart: settings.BlockStart,
+            BlockEnd: settings.BlockEnd,
+            UsageDay: today,
+            UsedTicks: usedTicks,
+            Reason: decision.Reason);
+
+        SaveApplication(
+            connection,
+            transaction,
+            application,
+            key);
+
+        transaction.Commit();
+    }
+
+    public void RemoveRule(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            throw new ArgumentException(
+                "Путь приложения не задан.");
+        }
+
+        string key = Key(Path.GetFullPath(filePath));
+
+        using var connection = Open();
+
+        using var transaction =
+            connection.BeginTransaction();
+
+        Execute(
+            connection,
+            transaction,
+            """
+        UPDATE applications
+        SET active = 0
+        WHERE path_key = $key;
+        """,
+            ("$key", key));
+
+        transaction.Commit();
+    }
+
     private static void SaveApplication(
         SqliteConnection connection,
         SqliteTransaction transaction,

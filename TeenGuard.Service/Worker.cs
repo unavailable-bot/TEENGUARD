@@ -16,16 +16,21 @@ public sealed class Worker : BackgroundService
 
     private readonly ProfileService _profileService;
 
+    private readonly ServiceRuleStore _ruleStore;
+
     public Worker(
-    ILogger<Worker> logger,
-    SetupDraftStore setupStore,
-    ProfileService profileService)
+        ILogger<Worker> logger,
+        SetupDraftStore setupStore,
+        ProfileService profileService,
+        ServiceRuleStore ruleStore)
     {
         _logger = logger;
 
         _setupStore = setupStore;
 
         _profileService = profileService;
+
+        _ruleStore = ruleStore;
     }
 
     protected override async Task ExecuteAsync(
@@ -115,6 +120,13 @@ public sealed class Worker : BackgroundService
                     cancellationToken);
 
             bool draftSaved = existing is not null;
+
+            if (ServiceCommands.IsRuleCommand(request.Command))
+            {
+                return HandleRuleCommand(
+                    request,
+                    existing);
+            }
 
             if (ProfileCommands.Contains(request.Command))
             {
@@ -206,6 +218,127 @@ public sealed class Worker : BackgroundService
                 false,
                 "Не удалось прочитать или сохранить конфигурацию.",
                 false);
+        }
+    }
+
+    private ServiceResponse HandleRuleCommand(
+    ServiceRequest request,
+    SetupDraft? draft)
+    {
+        bool draftSaved = draft is not null;
+
+        if (!WindowsServiceHelpers.IsWindowsService())
+        {
+            return new ServiceResponse(
+                PipeProtocol.Version,
+                false,
+                "Установленная служба недоступна.",
+                draftSaved);
+        }
+
+        ServiceResponse session = _profileService.Handle(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                ProfileCommands.GetSession,
+                Profile: request.Profile),
+            draft);
+
+        bool authorized =
+            session.Success &&
+            session.Profile?.VerifiedProfile?.Role
+                is ProfileRole.Owner or ProfileRole.Parent;
+
+        if (!authorized)
+        {
+            return new ServiceResponse(
+                PipeProtocol.Version,
+                false,
+                "Требуется родительская авторизация.",
+                draftSaved);
+        }
+
+        try
+        {
+            switch (request.Command)
+            {
+                case ServiceCommands.ReadRules:
+
+                    return new ServiceResponse(
+                        PipeProtocol.Version,
+                        true,
+                        "Правила загружены.",
+                        draftSaved,
+                        Rules: _ruleStore.ReadPage(
+                            request.Offset));
+
+                case ServiceCommands.SaveRule:
+
+                    if (request.Rule is null)
+                    {
+                        return new ServiceResponse(
+                            PipeProtocol.Version,
+                            false,
+                            "Правило не передано.",
+                            draftSaved);
+                    }
+
+                    _ruleStore.Save(request.Rule);
+
+                    return new ServiceResponse(
+                        PipeProtocol.Version,
+                        true,
+                        "Правило сохранено.",
+                        draftSaved);
+
+                case ServiceCommands.RemoveRule:
+
+                    if (string.IsNullOrWhiteSpace(
+                            request.ApplicationPath))
+                    {
+                        return new ServiceResponse(
+                            PipeProtocol.Version,
+                            false,
+                            "Путь приложения не задан.",
+                            draftSaved);
+                    }
+
+                    _ruleStore.Remove(
+                        request.ApplicationPath);
+
+                    return new ServiceResponse(
+                        PipeProtocol.Version,
+                        true,
+                        "Правило удалено.",
+                        draftSaved);
+
+                default:
+
+                    return new ServiceResponse(
+                        PipeProtocol.Version,
+                        false,
+                        "Неизвестная команда.",
+                        draftSaved);
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            return new ServiceResponse(
+                PipeProtocol.Version,
+                false,
+                ex.Message,
+                draftSaved);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Rule storage operation failed.");
+
+            return new ServiceResponse(
+                PipeProtocol.Version,
+                false,
+                "Ошибка хранилища правил.",
+                draftSaved);
         }
     }
 

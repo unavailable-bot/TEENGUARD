@@ -74,6 +74,9 @@ else
         .AddSingleton<ProfileService>();
 
     builder.Services
+        .AddSingleton<ServiceRuleStore>();
+
+    builder.Services
         .AddHostedService<Worker>();
 }
 

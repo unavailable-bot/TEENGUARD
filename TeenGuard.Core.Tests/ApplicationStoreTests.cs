@@ -327,6 +327,113 @@ public sealed class ApplicationStoreTests
                 old.UsageDay));
     }
 
+    [TestMethod]
+    public void SaveRule_PreservesAccumulatedUsage()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(120);
+
+        db.Store.SaveSnapshot([app], Today);
+
+        var rule = new ManagedApplicationRule(
+            app.FilePath,
+            app.Name,
+            app.Publisher,
+            30,
+            true,
+            false,
+            null,
+            null);
+
+        db.Store.SaveRule(rule, Today.ToDateTime(
+            new TimeOnly(12, 0)));
+
+        var loaded = db.Store.Load(Today).Single();
+
+        Assert.AreEqual(30, loaded.LimitMinutes);
+
+        Assert.AreEqual(
+            app.UsedTicks,
+            loaded.UsedTicks);
+    }
+
+    [TestMethod]
+    public void SaveRule_DoesNotRemoveOtherApplications()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp();
+
+        db.Store.SaveSnapshot([app], Today);
+
+        var second = new ManagedApplicationRule(
+            @"C:\Games\Second.exe",
+            "Second Game",
+            "Publisher",
+            60,
+            true,
+            false,
+            null,
+            null);
+
+        db.Store.SaveRule(second, Today.ToDateTime(
+            new TimeOnly(12, 0)));
+
+        Assert.AreEqual(
+            2,
+            db.Store.Load(Today).Count);
+    }
+
+    [TestMethod]
+    public void RemoveRule_PreservesUsageHistory()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(90);
+
+        db.Store.SaveSnapshot([app], Today);
+
+        db.Store.RemoveRule(app.FilePath);
+
+        Assert.AreEqual(
+            0,
+            db.Store.Load(Today).Count);
+
+        Assert.AreEqual(
+            app.UsedTicks,
+            db.Store.ReadUsage(app.FilePath, Today));
+    }
+
+    [TestMethod]
+    public void SaveRule_RecalculatesDailyLimitDecision()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(120);
+
+        db.Store.SaveSnapshot([app], Today);
+
+        var rule = new ManagedApplicationRule(
+            app.FilePath,
+            app.Name,
+            app.Publisher,
+            1,
+            true,
+            false,
+            null,
+            null);
+
+        db.Store.SaveRule(rule, Today.ToDateTime(
+            new TimeOnly(12, 0)));
+
+        var loaded = db.Store.Load(Today).Single();
+
+        Assert.AreEqual(
+            RuleReason.DailyLimitReached,
+            loaded.Reason);
+    }
+
     // ==================== TEMPORARY DATABASE ====================
 
     private sealed class TestDatabase : IDisposable

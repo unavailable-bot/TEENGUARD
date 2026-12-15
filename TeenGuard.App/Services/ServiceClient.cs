@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using TeenGuard.Core.Contracts;
+using TeenGuard.Core.Persistence;
 
 namespace TeenGuard.App.Services;
 
@@ -129,10 +130,56 @@ public sealed class ServiceClient
             .GetOwner(typeof(SecurityIdentifier))
             as SecurityIdentifier;
 
-        if (!expectedOwner.Equals(actualOwner))
+        if (actualOwner is null ||
+            !expectedOwner.Equals(actualOwner))
         {
             throw new UnauthorizedAccessException(
                 "Не удалось подтвердить владельца IPC.");
         }
+    }
+
+    public Task<ServiceResponse> ReadRulesAsync(
+    string sessionToken,
+    int offset,
+    CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                ServiceCommands.ReadRules,
+                Profile: new ProfileRequest(
+                    SessionToken: sessionToken),
+                Offset: offset),
+            cancellationToken);
+    }
+
+    public Task<ServiceResponse> SaveRuleAsync(
+        string sessionToken,
+        ManagedApplicationRule rule,
+        CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                ServiceCommands.SaveRule,
+                Profile: new ProfileRequest(
+                    SessionToken: sessionToken),
+                Rule: rule),
+            cancellationToken);
+    }
+
+    public Task<ServiceResponse> RemoveRuleAsync(
+        string sessionToken,
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                ServiceCommands.RemoveRule,
+                Profile: new ProfileRequest(
+                    SessionToken: sessionToken),
+                ApplicationPath: filePath),
+            cancellationToken);
     }
 }
