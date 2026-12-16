@@ -5,11 +5,13 @@ namespace TeenGuard.Core.Contracts;
 public sealed record ProductionSettings(
     BackupSettings Backup,
     string ChildAccount = "",
-    string ChildSid = "");
+    string ChildSid = "",
+    bool RestrictionsPaused = false);
 
 public sealed record ProductionState(
     bool TrackingConnected,
-    string BackupStatus);
+    string BackupStatus,
+    bool RestrictionsPaused = false);
 
 public sealed record HistoryPage(
     int Offset,
@@ -19,4 +21,5 @@ public sealed record HistoryPage(
 
 public sealed record UsageSampleReply(
     StoredApplication? Application,
-    long? WarningTicks = null);
+    long? WarningTicks = null,
+    bool ShouldRequestClose = false);

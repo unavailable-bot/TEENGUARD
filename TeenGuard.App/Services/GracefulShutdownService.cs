@@ -12,7 +12,8 @@ public enum GracefulShutdownResult
     Exited,
     CloseRequested,
     TargetChanged,
-    TargetNotSupported
+    TargetNotSupported,
+    AlreadyRequested
 }
 
 public static class GracefulShutdownService
@@ -27,19 +28,22 @@ public static class GracefulShutdownService
 
     public static Task<GracefulShutdownResult> RequestAsync(
         string expectedPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<int, long, bool>? claim = null)
     {
         return Task.Run(
             () => RequestCoreAsync(
                 expectedPath,
-                cancellationToken),
+                cancellationToken,
+                claim),
             cancellationToken);
     }
 
     private static async Task<GracefulShutdownResult>
         RequestCoreAsync(
             string expectedPath,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Func<int, long, bool>? claim)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -117,6 +121,16 @@ public static class GracefulShutdownService
             process.MainWindowHandle != window)
         {
             return GracefulShutdownResult.TargetChanged;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (claim is not null &&
+            !claim(
+        process.Id,
+        process.StartTime.ToUniversalTime().Ticks))
+        {
+            return GracefulShutdownResult.AlreadyRequested;
         }
 
         cancellationToken.ThrowIfCancellationRequested();

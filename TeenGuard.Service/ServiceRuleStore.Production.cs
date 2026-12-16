@@ -123,35 +123,10 @@ public sealed partial class ServiceRuleStore
             var settings = new ProductionSettings(
                 requested.Backup,
                 account,
-                sid);
+                sid,
+                previous.RestrictionsPaused);
 
-            string temporary =
-                ProductionSettingsPath +
-                "." +
-                Guid.NewGuid().ToString("N") +
-                ".tmp";
-
-            try
-            {
-                File.WriteAllText(
-                    temporary,
-                    JsonSerializer.Serialize(
-                        settings,
-                        new JsonSerializerOptions
-                        {
-                            WriteIndented = true
-                        }));
-
-                File.Move(
-                    temporary,
-                    ProductionSettingsPath,
-                    overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporary))
-                    File.Delete(temporary);
-            }
+            WriteSettingsCore(settings);
 
             if (!string.Equals(
                     previous.ChildSid,
@@ -166,6 +141,59 @@ public sealed partial class ServiceRuleStore
             }
 
             _lastBackupAttempt = 0;
+        }
+    }
+
+    private static void WriteSettingsCore(
+    ProductionSettings settings)
+    {
+        string temporary =
+            ProductionSettingsPath +
+            "." +
+            Guid.NewGuid().ToString("N") +
+            ".tmp";
+
+        try
+        {
+            File.WriteAllText(
+                temporary,
+                JsonSerializer.Serialize(
+                    settings,
+                    new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    }));
+
+            File.Move(
+                temporary,
+                ProductionSettingsPath,
+                overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
+        }
+    }
+
+    public void SetRestrictionsPaused(bool paused)
+    {
+        lock (_gate)
+        {
+            ProductionSettings settings =
+                ReadSettingsCore();
+
+            WriteSettingsCore(
+                settings with
+                {
+                    RestrictionsPaused = paused
+                });
+
+            _logger.LogInformation(
+                "Parent emergency override: {Paused}",
+                paused);
         }
     }
 
@@ -194,7 +222,8 @@ public sealed partial class ServiceRuleStore
 
             return new ProductionState(
                 connected,
-                _productionBackupStatus);
+                _productionBackupStatus,
+                ReadSettingsCore().RestrictionsPaused);
         }
     }
 
@@ -331,9 +360,15 @@ public sealed partial class ServiceRuleStore
                 warning);
         }
 
+        bool shouldClose =
+            ProductionClosePolicy.ShouldRequestClose(
+                ReadSettingsCore().RestrictionsPaused,
+                remaining);
+
         return new UsageSampleReply(
             app,
-            warningTicks);
+            warningTicks,
+            shouldClose);
     }
 
     // ==================== CHILD IPC ====================

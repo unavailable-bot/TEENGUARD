@@ -5,7 +5,7 @@
     <Package
         Name="TEENGUARD Alpha Lab"
         Manufacturer="TEENGUARD"
-        Version="0.1.4"
+        Version="0.1.5"
         UpgradeCode="A70C8E39-29F4-4A21-8B63-CB52B4D9A710"
         Scope="perMachine"
         InstallerVersion="500">

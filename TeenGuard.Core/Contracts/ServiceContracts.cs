@@ -32,6 +32,9 @@ public static class ServiceCommands
     public const string ReportUsage =
         "REPORT_USAGE";
 
+    public const string SetRestrictionsPaused =
+    "SET_RESTRICTIONS_PAUSED";
+
     public static bool IsChildCommand(string command)
     {
         return command is
@@ -51,7 +54,8 @@ public static class ServiceCommands
             ReadStatistics or
             ReadJournal or
             ReadSettings or
-            SaveSettings;
+            SaveSettings or
+            SetRestrictionsPaused;
     }
 }
 
@@ -63,7 +67,8 @@ public sealed record ServiceRequest(
     ManagedApplicationRule? Rule = null,
     string? ApplicationPath = null,
     int Offset = 0,
-    ProductionSettings? Settings = null
+    ProductionSettings? Settings = null,
+    bool? RestrictionsPaused = null
 );
 
 public sealed record ServiceResponse(

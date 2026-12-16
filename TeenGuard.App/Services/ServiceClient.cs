@@ -194,7 +194,8 @@ public sealed class ServiceClient
     int offset = 0,
     string? applicationPath = null,
     ProductionSettings? settings = null,
-    CancellationToken cancellationToken = default)
+    CancellationToken cancellationToken = default,
+    bool? restrictionsPaused = null)
     {
         return SendAsync(
             new ServiceRequest(
@@ -209,7 +210,8 @@ public sealed class ServiceClient
 
                 ApplicationPath: applicationPath,
                 Offset: offset,
-                Settings: settings),
+                Settings: settings,
+                RestrictionsPaused: restrictionsPaused),
             cancellationToken);
     }
 

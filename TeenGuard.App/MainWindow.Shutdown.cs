@@ -33,6 +33,27 @@ public partial class MainWindow
 
     private void RefreshShutdownControls()
     {
+        if (IsRemoteCatalog)
+        {
+            GracefulCloseToggle.IsEnabled = false;
+
+            EmergencyModeButton.IsEnabled =
+                _canEdit &&
+                _productionStateKnown &&
+                !_closing &&
+                !_closed &&
+                !_emergencyBusy;
+
+            EmergencyModeButton.Content =
+                _productionPaused
+
+                    ? "Завершить аварийный режим"
+
+                    : "Аварийно отключить ограничения";
+
+            return;
+        }
+
         bool available =
             _canEdit &&
             _screenTimeInitialized &&
@@ -106,6 +127,13 @@ public partial class MainWindow
         object sender,
         RoutedEventArgs e)
     {
+        if (IsRemoteCatalog)
+        {
+            await ToggleProductionEmergencyAsync();
+
+            return;
+        }
+
         if (!_canEdit ||
             !_screenTimeInitialized ||
             _closing ||

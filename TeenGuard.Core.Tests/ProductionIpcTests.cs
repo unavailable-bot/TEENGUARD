@@ -111,4 +111,48 @@ public sealed class ProductionIpcTests
         Assert.IsFalse(
             ServiceCommands.IsChildCommand("UNKNOWN"));
     }
+
+    [TestMethod]
+    public void ProductionClose_AllowedApplicationIsIgnored()
+    {
+        Assert.IsFalse(
+            ProductionClosePolicy.ShouldRequestClose(
+                false,
+                TimeSpan.FromMinutes(5)));
+    }
+
+    [TestMethod]
+    public void ProductionClose_DeniedApplicationRequiresClose()
+    {
+        Assert.IsTrue(
+            ProductionClosePolicy.ShouldRequestClose(
+                false,
+                TimeSpan.Zero));
+    }
+
+    [TestMethod]
+    public void ProductionClose_EmergencyPreventsClose()
+    {
+        Assert.IsFalse(
+            ProductionClosePolicy.ShouldRequestClose(
+                true,
+                TimeSpan.Zero));
+    }
+
+    [TestMethod]
+    public void ProductionClose_ChildCannotChangeEmergency()
+    {
+        Assert.IsFalse(
+            ServiceCommands.IsChildCommand(
+                ServiceCommands.SetRestrictionsPaused));
+
+        Assert.IsTrue(
+            ServiceCommands.IsRuleCommand(
+                ServiceCommands.SetRestrictionsPaused));
+
+        Assert.IsFalse(
+            ProductionClosePolicy.ShouldRequestClose(
+                false,
+                null));
+    }
 }

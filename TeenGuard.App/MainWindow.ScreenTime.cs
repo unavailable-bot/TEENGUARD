@@ -357,6 +357,8 @@ public partial class MainWindow
 
     private void ResetUsageSample()
     {
+        CancelProductionClose();
+
         _sampleRevision++;
 
         _previousTimestamp = 0;

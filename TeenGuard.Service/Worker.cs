@@ -370,6 +370,23 @@ public sealed class Worker : BackgroundService
 
                     return Ok("Настройки сохранены.");
 
+                case ServiceCommands.SetRestrictionsPaused:
+
+                    if (request.RestrictionsPaused is not bool paused)
+                    {
+                        return Fail(
+                            "Не указано состояние ограничений.");
+                    }
+
+                    _ruleStore.SetRestrictionsPaused(paused);
+
+                    return new ServiceResponse(
+                        PipeProtocol.Version,
+                        true,
+                        "Состояние ограничений сохранено.",
+                        draftSaved,
+                        State: _ruleStore.ReadState());
+
                 default:
 
                     return Fail("Неизвестная команда.");

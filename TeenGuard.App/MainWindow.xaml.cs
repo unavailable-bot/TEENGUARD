@@ -150,6 +150,8 @@ public partial class MainWindow : Window
 
         _shutdownRequestCancellation?.Cancel();
 
+        CancelProductionClose();
+
         _policyReviewCancellation?.Cancel();
 
         IsEnabled = false;
@@ -264,6 +266,8 @@ public partial class MainWindow : Window
 
                 BackupStatusText.Text =
                     state.BackupStatus;
+
+                ApplyProductionEmergencyState(state);
             }
 
             await RefreshActiveSessionAsync();
@@ -367,6 +371,8 @@ public partial class MainWindow : Window
 
     private void ShowOffline()
     {
+        _productionStateKnown = false;
+
         ClearSession();
 
         ConnectionTitle.Text =
@@ -416,6 +422,8 @@ public partial class MainWindow : Window
 
     private void ShowConnectionError(string message)
     {
+        _productionStateKnown = false;
+
         ClearSession();
 
         ConnectionTitle.Text =

@@ -76,6 +76,8 @@ public partial class MainWindow
                     response.Message);
             }
 
+            _ = RequestProductionCloseAsync(sample);
+
             TrackingStatusText.Text =
                 _sessionLocked || _systemSuspended
 
@@ -104,6 +106,8 @@ public partial class MainWindow
         }
         catch (Exception)
         {
+            CancelProductionClose();
+
             _childResetRequired = true;
 
             if (!_closed && !_closing)
