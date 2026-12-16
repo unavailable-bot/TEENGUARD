@@ -1,25 +1,42 @@
-﻿using TeenGuard.Core.Persistence;
+﻿using Microsoft.Extensions.Logging;
+using TeenGuard.Core.Persistence;
 
 namespace TeenGuard.Service;
 
 public sealed class ServiceRuleStore
 {
-    private readonly Lazy<ApplicationStore> _store =
-        new(() =>
-        {
-            string path = StoragePaths.DatabasePath;
+    private readonly object _gate = new();
 
-            BackupManager.RecoverIfNeeded(
-                path,
-                StoragePaths.GetBackupDirectories(),
-                allowNewDatabase: true);
+    private readonly ILogger<ServiceRuleStore> _logger;
 
-            var store = new ApplicationStore(path);
+    private readonly Lazy<ApplicationStore> _store;
 
-            DatabaseRecovery.Verify(path);
+    public ServiceRuleStore(
+        ILogger<ServiceRuleStore> logger)
+    {
+        _logger = logger;
 
-            return store;
-        });
+        _store = new Lazy<ApplicationStore>(
+            CreateStore);
+    }
+
+    private ApplicationStore CreateStore()
+    {
+        ServiceCatalogPaths.EnsureProvisioned();
+
+        BackupManager.RecoverIfNeeded(
+            ServiceCatalogPaths.Database,
+            ServiceCatalogPaths.BackupDirectories,
+            allowNewDatabase: true);
+
+        var store = new ApplicationStore(
+            ServiceCatalogPaths.Database);
+
+        DatabaseRecovery.Verify(
+            ServiceCatalogPaths.Database);
+
+        return store;
+    }
 
     public RulePage ReadPage(int offset)
     {
@@ -29,23 +46,27 @@ public sealed class ServiceRuleStore
                 nameof(offset));
         }
 
-        DateOnly today =
-            DateOnly.FromDateTime(DateTime.Now);
+        lock (_gate)
+        {
+            DateOnly today =
+                DateOnly.FromDateTime(DateTime.Now);
 
-        StoredApplication[] applications = _store.Value
-            .Load(today)
-            .OrderBy(x => x.Name)
-            .ThenBy(x => x.FilePath)
-            .ToArray();
+            StoredApplication[] applications =
+                _store.Value.Load(today)
+                    .OrderBy(x => x.Name)
+                    .ThenBy(x => x.FilePath)
+                    .ToArray();
 
-        return new RulePage(
-            Offset: offset,
-            Total: applications.Length,
-            Application: offset < applications.Length
+            return new RulePage(
+                Offset: offset,
+                Total: applications.Length,
+                Application:
+                    offset < applications.Length
 
-                ? applications[offset]
+                        ? applications[offset]
 
-                : null);
+                        : null);
+        }
     }
 
     public void Save(ManagedApplicationRule rule)
@@ -62,9 +83,14 @@ public sealed class ServiceRuleStore
                 "Некорректные данные приложения.");
         }
 
-        _store.Value.SaveRule(
-            rule,
-            DateTime.Now);
+        lock (_gate)
+        {
+            _store.Value.SaveRule(
+                rule,
+                DateTime.Now);
+
+            TryBackup();
+        }
     }
 
     public void Remove(string path)
@@ -76,6 +102,39 @@ public sealed class ServiceRuleStore
                 "Необходимо указать полный путь.");
         }
 
-        _store.Value.RemoveRule(path);
+        lock (_gate)
+        {
+            _store.Value.RemoveRule(path);
+
+            TryBackup();
+        }
+    }
+
+    private void TryBackup()
+    {
+        try
+        {
+            BackupSettings settings =
+                BackupSettingsStore.Load(
+                    ServiceCatalogPaths.BackupSettings);
+
+            BackupReport report =
+                BackupManager.CreateBackups(
+                    ServiceCatalogPaths.Database,
+                    ServiceCatalogPaths.BackupDirectories,
+                    settings);
+
+            foreach (string error in report.Errors)
+            {
+                _logger.LogWarning(
+                    "Backup error: {Error}", error);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Catalog backup failed.");
+        }
     }
 }

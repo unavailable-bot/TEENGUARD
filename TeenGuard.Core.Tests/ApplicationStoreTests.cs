@@ -434,6 +434,50 @@ public sealed class ApplicationStoreTests
             loaded.Reason);
     }
 
+    [TestMethod]
+    public void MigratedDatabase_PreservesRulesAndHistory()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(125);
+
+        db.Store.SaveSnapshot([app], Today);
+
+        var expected = db.Store.Load(Today).Single();
+
+        int expectedEvents = db.Store.ReadEvents().Count;
+
+        string directory = Path.Combine(
+            Path.GetDirectoryName(db.DatabasePath)!,
+            "Migration");
+
+        string backup = DatabaseRecovery.CreateBackup(
+            db.DatabasePath,
+            directory);
+
+        string destination = Path.Combine(
+            directory,
+            "imported.db");
+
+        File.Copy(backup, destination);
+
+        DatabaseRecovery.Verify(destination);
+
+        var migrated = new ApplicationStore(destination);
+
+        Assert.AreEqual(
+            expected,
+            migrated.Load(Today).Single());
+
+        Assert.AreEqual(
+            app.UsedTicks,
+            migrated.ReadUsage(app.FilePath, Today));
+
+        Assert.AreEqual(
+            expectedEvents,
+            migrated.ReadEvents().Count);
+    }
+
     // ==================== TEMPORARY DATABASE ====================
 
     private sealed class TestDatabase : IDisposable

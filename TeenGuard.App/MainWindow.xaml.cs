@@ -71,6 +71,34 @@ public partial class MainWindow : Window
         if (_startupTask is not null)
             return;
 
+        if (IsRemoteCatalog)
+        {
+            _startupTask = Task.FromResult(true);
+
+            StatisticsNavButton.IsEnabled = false;
+
+            TrackingButton.Visibility =
+                Visibility.Collapsed;
+
+            TrackingStatusText.Text =
+                "Учёт времени пользовательской сессии " +
+                "ещё не подключён к службе.";
+
+            StorageStatusText.Text =
+                "Для загрузки каталога войдите " +
+                "в родительский профиль.";
+
+            EmergencyModeStatusText.Text =
+                "Системное аварийное управление " +
+                "ещё не подключено.";
+
+            _statusTimer.Start();
+
+            await RefreshServiceAsync();
+
+            return;
+        }
+
         _startupTask =
             InitializeStorageWithRunMarkerAsync();
 
@@ -401,6 +429,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (IsRemoteCatalog &&
+            _remoteCatalogToken != token &&
+            !_remoteCatalogBusy)
+        {
+            await LoadServiceCatalogAsync(token);
+        }
+
+        if (_closed ||
+            _closing ||
+            _sessionToken != token)
+        {
+            return;
+        }
+
         ApplyActiveProfile(
             response.Profile.VerifiedProfile);
     }
@@ -419,7 +461,13 @@ public partial class MainWindow : Window
 
         _canEdit =
             isParent &&
-            _applicationStore is not null;
+            !_closing &&
+            (IsRemoteCatalog
+
+        ? !string.IsNullOrEmpty(_sessionToken) &&
+          _remoteCatalogToken == _sessionToken
+
+        : _applicationStore is not null);
 
         bool diagnosticsRequested =
             Environment.GetCommandLineArgs().Contains(
@@ -444,16 +492,20 @@ public partial class MainWindow : Window
             profile?.Label
             ?? "Child · режим просмотра";
 
-        ApplicationsNavButton.IsEnabled = _canEdit;
+        ApplicationsNavButton.IsEnabled =
+            _canEdit && !_remoteCatalogBusy;
 
-        AddApplicationButton.IsEnabled = _canEdit;
+        AddApplicationButton.IsEnabled =
+            _canEdit && !_remoteCatalogBusy;
 
-        ApplicationCards.IsEnabled = _canEdit;
+        ApplicationCards.IsEnabled =
+            _canEdit && !_remoteCatalogBusy;
 
-        JournalNavButton.IsEnabled = _canEdit;
+        JournalNavButton.IsEnabled =
+            _canEdit && !IsRemoteCatalog;
 
         SettingsNavButton.IsEnabled =
-            _canEdit && !_closing;
+            _canEdit && !_closing && !IsRemoteCatalog;
 
         EnforcementPreviewButton.IsEnabled =
             _canEdit &&
@@ -558,6 +610,11 @@ public partial class MainWindow : Window
     {
         _sessionToken = null;
 
+        if (IsRemoteCatalog)
+        {
+            InvalidateServiceCatalog();
+        }
+
         ApplyActiveProfile(null);
     }
 
@@ -639,6 +696,9 @@ public partial class MainWindow : Window
     object sender,
     RoutedEventArgs e)
     {
+        if (_remoteCatalogBusy)
+            return;
+
         if (_profilesOpen ||
             _setupOpen ||
             _closed)
@@ -698,6 +758,13 @@ public partial class MainWindow : Window
     object sender,
     RoutedEventArgs e)
     {
+        if (IsRemoteCatalog)
+        {
+            await AddServiceApplicationAsync();
+
+            return;
+        }
+
         if (!_canEdit ||
             _applicationStore is null ||
             _catalogBusy ||
@@ -791,6 +858,13 @@ public partial class MainWindow : Window
     object sender,
     RoutedEventArgs e)
     {
+        if (IsRemoteCatalog)
+        {
+            await RemoveServiceApplicationAsync(sender);
+
+            return;
+        }
+
         if (!_canEdit ||
             _catalogBusy ||
             _dayChanging ||
