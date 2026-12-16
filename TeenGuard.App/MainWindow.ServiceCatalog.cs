@@ -16,7 +16,7 @@ public partial class MainWindow
     private bool _remoteCatalogBusy;
 
     private bool IsRemoteCatalog =>
-        ServiceClient.IsInstalledAdminLab;
+        ServiceClient.IsInstalled;
 
     // ==================== LOAD ====================
 
@@ -153,6 +153,8 @@ public partial class MainWindow
 
     private void ClearServiceCatalogRows()
     {
+        _catalogGeneration++;
+
         foreach (var row in _viewModel.Applications)
         {
             row.RuleChanged -= ServiceRuleChanged;
@@ -163,6 +165,8 @@ public partial class MainWindow
 
     private void InvalidateServiceCatalog()
     {
+        _remoteViewReady = false;
+
         _remoteCatalogToken = null;
 
         ClearServiceCatalogRows();
@@ -203,6 +207,8 @@ public partial class MainWindow
         string token = _sessionToken;
 
         _remoteCatalogBusy = true;
+
+        _catalogGeneration++;
 
         ApplyActiveProfile(_activeProfile);
 

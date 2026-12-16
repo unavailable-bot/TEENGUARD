@@ -519,6 +519,13 @@ public partial class MainWindow
     private async Task OpenHistoryWindowAsync(
     bool showStatistics)
     {
+        if (IsRemoteCatalog)
+        {
+            OpenRemoteHistory(showStatistics);
+
+            return;
+        }
+
         if (_applicationStore is null ||
             _closing ||
             _historyOpening ||

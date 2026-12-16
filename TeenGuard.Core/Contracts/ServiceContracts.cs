@@ -14,12 +14,44 @@ public static class ServiceCommands
 
     public const string RemoveRule = "REMOVE_RULE";
 
+    public const string ReadViewRules =
+    "READ_VIEW_RULES";
+
+    public const string ReadStatistics =
+        "READ_STATISTICS";
+
+    public const string ReadJournal =
+        "READ_JOURNAL";
+
+    public const string ReadSettings =
+        "READ_SETTINGS";
+
+    public const string SaveSettings =
+        "SAVE_SETTINGS";
+
+    public const string ReportUsage =
+        "REPORT_USAGE";
+
+    public static bool IsChildCommand(string command)
+    {
+        return command is
+            GetStatus or
+            ReadViewRules or
+            ReadStatistics or
+            ReportUsage;
+    }
+
     public static bool IsRuleCommand(string command)
     {
         return command is
             ReadRules or
             SaveRule or
-            RemoveRule;
+            RemoveRule or
+            ReadViewRules or
+            ReadStatistics or
+            ReadJournal or
+            ReadSettings or
+            SaveSettings;
     }
 }
 
@@ -30,7 +62,8 @@ public sealed record ServiceRequest(
     ProfileRequest? Profile = null,
     ManagedApplicationRule? Rule = null,
     string? ApplicationPath = null,
-    int Offset = 0
+    int Offset = 0,
+    ProductionSettings? Settings = null
 );
 
 public sealed record ServiceResponse(
@@ -39,7 +72,12 @@ public sealed record ServiceResponse(
     string Message,
     bool DraftSaved,
     ProfileReply? Profile = null,
-    RulePage? Rules = null
+    RulePage? Rules = null,
+    HistoryPage? History = null,
+    ProductionSettings? Settings = null,
+    ProductionState? State = null,
+    UsageSampleReply? Sample = null,
+    string[]? BackupDirectories = null
 );
 
 public sealed record SetupDraft(

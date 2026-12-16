@@ -199,6 +199,13 @@ public partial class MainWindow
     object? sender,
     EventArgs e)
     {
+        if (ServiceClient.IsInstalledChild)
+        {
+            await SampleChildUsageAsync();
+
+            return;
+        }
+
         if (_closed ||
             _closing ||
             _usageTickRunning ||
@@ -357,6 +364,8 @@ public partial class MainWindow
         _previousDay = null;
 
         _previousApplication = null;
+
+        _childResetRequired = true;
     }
 
     // ==================== NOTIFICATIONS ====================

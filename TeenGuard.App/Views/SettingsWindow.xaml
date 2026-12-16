@@ -71,6 +71,25 @@
                                TextWrapping="Wrap"
                                Margin="0,8,0,16"/>
 
+                    <StackPanel x:Name="ChildAccountPanel"
+                                Visibility="Collapsed"
+                                Margin="0,8,0,20">
+
+                        <TextBlock Text="Контролируемая учётная запись Windows"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"/>
+
+                        <TextBox x:Name="ChildAccountText"
+                                 MaxLength="100"/>
+
+                        <TextBlock Text="Имя локального стандартного пользователя. Например: MaximTest. Пустое поле отключает привязку."
+                                   Style="{StaticResource MutedText}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"/>
+
+                    </StackPanel>
+
                     <Button Content="Сохранить настройки"
                             Click="Save_Click"
                             IsDefault="True"/>

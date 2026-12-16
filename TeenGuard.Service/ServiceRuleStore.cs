@@ -1,9 +1,10 @@
 ﻿using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using TeenGuard.Core.Persistence;
 
 namespace TeenGuard.Service;
 
-public sealed class ServiceRuleStore
+public sealed partial class ServiceRuleStore
 {
     private readonly object _gate = new();
 
@@ -112,11 +113,15 @@ public sealed class ServiceRuleStore
 
     private void TryBackup()
     {
+        _lastBackupAttempt =
+            Stopwatch.GetTimestamp();
+
         try
         {
+            _ = _store.Value;
+
             BackupSettings settings =
-                BackupSettingsStore.Load(
-                    ServiceCatalogPaths.BackupSettings);
+                ReadSettingsCore().Backup;
 
             BackupReport report =
                 BackupManager.CreateBackups(
@@ -124,14 +129,27 @@ public sealed class ServiceRuleStore
                     ServiceCatalogPaths.BackupDirectories,
                     settings);
 
+            _productionBackupStatus =
+                report.SuccessfulDirectories ==
+                    report.TotalDirectories &&
+                report.Errors.Length == 0
+
+                    ? $"Резервирование: {DateTime.Now:HH:mm:ss}"
+
+                    : "Резервирование: требуется проверка.";
+
             foreach (string error in report.Errors)
             {
                 _logger.LogWarning(
-                    "Backup error: {Error}", error);
+                    "Backup error: {Error}",
+                    error);
             }
         }
         catch (Exception ex)
         {
+            _productionBackupStatus =
+                "Ошибка резервирования.";
+
             _logger.LogError(
                 ex,
                 "Catalog backup failed.");

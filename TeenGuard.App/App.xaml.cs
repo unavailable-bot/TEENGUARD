@@ -45,9 +45,13 @@ public partial class App : Application
             initiallyOwned: false,
             name: ServiceClient.IsInstalledAdminLab
 
-            ? @"Local\TeenGuard.App.AdminLab.SingleInstance"
+                ? @"Local\TeenGuard.App.AdminLab.SingleInstance"
 
-            : @"Local\TeenGuard.App.SingleInstance");
+                : ServiceClient.IsInstalledChild
+
+                    ? @"Local\TeenGuard.App.Child.SingleInstance"
+
+                    : @"Local\TeenGuard.App.SingleInstance");
 
         try
         {

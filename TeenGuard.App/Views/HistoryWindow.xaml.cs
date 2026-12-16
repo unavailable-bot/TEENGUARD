@@ -17,7 +17,11 @@ public sealed record HistoryDisplayRow(
 
 public partial class HistoryWindow : Window
 {
-    private readonly ApplicationStore _store;
+    private readonly ApplicationStore? _store;
+
+    private readonly Func<Task<(
+        string Summary,
+        HistoryDisplayRow[] Rows)>>? _remoteLoader;
 
     private readonly bool _showStatistics;
 
@@ -28,13 +32,24 @@ public partial class HistoryWindow : Window
     private bool _closed;
 
     public HistoryWindow(
-        ApplicationStore store,
+        ApplicationStore? store,
         bool showStatistics,
-        SemaphoreSlim storageGate)
+        SemaphoreSlim storageGate,
+        Func<Task<(
+            string Summary,
+            HistoryDisplayRow[] Rows)>>? remoteLoader = null)
     {
         InitializeComponent();
 
         _store = store;
+
+        _remoteLoader = remoteLoader;
+
+        if (store is null && remoteLoader is null)
+        {
+            throw new ArgumentException(
+                "Источник данных не задан.");
+        }
 
         _showStatistics = showStatistics;
 
@@ -84,12 +99,14 @@ public partial class HistoryWindow : Window
 
         try
         {
-            var result = await Task.Run(() =>
-                _showStatistics
+            var result = _remoteLoader is not null
 
-                    ? LoadStatistics()
+                ? await _remoteLoader()
 
-                    : LoadJournal());
+                : await Task.Run(() =>
+                    _showStatistics
+                        ? LoadStatistics()
+                        : LoadJournal());
 
             if (_closed)
                 return;
@@ -123,7 +140,7 @@ public partial class HistoryWindow : Window
             DateOnly.FromDateTime(DateTime.Now);
 
         var statistics =
-            _store.ReadStatistics(today);
+            _store!.ReadStatistics(today);
 
         long totalToday =
             statistics.Sum(x => x.TodayTicks);
@@ -152,7 +169,7 @@ public partial class HistoryWindow : Window
         HistoryDisplayRow[] Rows)
         LoadJournal()
     {
-        var events = _store.ReadEvents();
+        var events = _store!.ReadEvents();
 
         string summary =
             $"Последние события: {events.Count}";
@@ -169,13 +186,13 @@ public partial class HistoryWindow : Window
         return (summary, rows);
     }
 
-    private static string FormatTicks(long ticks)
+    internal static string FormatTicks(long ticks)
     {
         return AppRowViewModel.FormatDuration(
             TimeSpan.FromTicks(ticks));
     }
 
-    private static string FormatTimestamp(
+    internal static string FormatTimestamp(
         string timestamp)
     {
         if (DateTimeOffset.TryParse(
@@ -191,7 +208,7 @@ public partial class HistoryWindow : Window
         return timestamp;
     }
 
-    private static string TranslateKind(string kind)
+    internal static string TranslateKind(string kind)
     {
         return kind switch
         {

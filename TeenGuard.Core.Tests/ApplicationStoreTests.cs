@@ -478,6 +478,75 @@ public sealed class ApplicationStoreTests
             migrated.ReadEvents().Count);
     }
 
+    [TestMethod]
+    public void RecordUsage_AddsTimeWithoutChangingRules()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(120);
+
+        db.Store.SaveSnapshot([app], Today);
+
+        var result = db.Store.RecordUsage(
+            app.FilePath,
+            Today.ToDateTime(new TimeOnly(12, 0)),
+            TimeSpan.FromSeconds(2));
+
+        Assert.IsNotNull(result);
+
+        Assert.AreEqual(
+            TimeSpan.FromSeconds(122).Ticks,
+            result!.UsedTicks);
+
+        Assert.AreEqual(
+            app.LimitMinutes,
+            result.LimitMinutes);
+
+        Assert.AreEqual(
+            app.BlockStart,
+            result.BlockStart);
+
+        Assert.AreEqual(
+            app.BlockEnd,
+            result.BlockEnd);
+
+        Assert.AreEqual(
+            result.UsedTicks,
+            db.Store.ReadUsage(app.FilePath, Today));
+    }
+
+    [TestMethod]
+    public void RecordUsage_UnknownAndDisabledAreIgnored()
+    {
+        using var db = new TestDatabase();
+
+        var app = CreateApp(120) with
+        {
+            ControlEnabled = false
+        };
+
+        db.Store.SaveSnapshot([app], Today);
+
+        DateTime now =
+            Today.ToDateTime(new TimeOnly(12, 0));
+
+        Assert.IsNull(
+            db.Store.RecordUsage(
+                app.FilePath,
+                now,
+                TimeSpan.FromSeconds(2)));
+
+        Assert.IsNull(
+            db.Store.RecordUsage(
+                @"C:\Games\Unknown.exe",
+                now,
+                TimeSpan.FromSeconds(2)));
+
+        Assert.AreEqual(
+            app.UsedTicks,
+            db.Store.ReadUsage(app.FilePath, Today));
+    }
+
     // ==================== TEMPORARY DATABASE ====================
 
     private sealed class TestDatabase : IDisposable

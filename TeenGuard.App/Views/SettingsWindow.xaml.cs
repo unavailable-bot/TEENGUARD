@@ -5,6 +5,9 @@ namespace TeenGuard.App.Views;
 
 public partial class SettingsWindow : Window
 {
+    public string SelectedChildAccount =>
+    ChildAccountText.Text.Trim();
+
     public BackupSettings? SelectedSettings
     {
         get;
@@ -14,9 +17,20 @@ public partial class SettingsWindow : Window
     public SettingsWindow(
         BackupSettings settings,
         string[] directories,
-        string diagnostics)
+        string diagnostics,
+        bool installed = false,
+        string childAccount = "")
     {
         InitializeComponent();
+
+        ChildAccountPanel.Visibility =
+            installed
+
+        ? Visibility.Visible
+
+        : Visibility.Collapsed;
+
+        ChildAccountText.Text = childAccount;
 
         IntervalCombo.ItemsSource =
             BackupSettings.IntervalOptions;

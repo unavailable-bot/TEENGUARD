@@ -115,7 +115,8 @@
                                Style="{StaticResource MutedText}"
                                Margin="12,28,0,10"/>
 
-                    <Button Content="Профили"
+                    <Button x:Name="ProfilesNavButton"
+                            Content="Профили"
                             Style="{StaticResource NavigationButton}"
                             Click="OpenProfiles_Click"/>
 

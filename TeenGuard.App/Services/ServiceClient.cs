@@ -15,10 +15,21 @@ public sealed class ServiceClient
         "--installed-admin",
         StringComparer.OrdinalIgnoreCase);
 
+    public static bool IsInstalledChild =>
+    Environment.GetCommandLineArgs().Contains(
+        "--installed-child",
+        StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsInstalled =>
+        IsInstalledAdminLab || IsInstalledChild;
+
+    private static readonly SemaphoreSlim ChildRequestGate =
+        new(1, 1);
+
     public Task<ServiceResponse> GetStatusAsync(
         CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 ServiceCommands.GetStatus),
@@ -29,7 +40,7 @@ public sealed class ServiceClient
         SetupDraft draft,
         CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 ServiceCommands.SaveSetupDraft,
@@ -42,7 +53,7 @@ public sealed class ServiceClient
     ProfileRequest? profile = null,
     CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 command,
@@ -51,7 +62,7 @@ public sealed class ServiceClient
     }
 
     private static async Task<ServiceResponse>
-        SendAsync(
+        SendCoreAsync(
             ServiceRequest request,
             CancellationToken cancellationToken)
     {
@@ -92,8 +103,47 @@ public sealed class ServiceClient
         return response;
     }
 
+    private static async Task<ServiceResponse> SendAsync(
+    ServiceRequest request,
+    CancellationToken cancellationToken)
+    {
+        if (!IsInstalledChild)
+        {
+            return await SendCoreAsync(
+                request,
+                cancellationToken);
+        }
+
+        await ChildRequestGate.WaitAsync(
+            cancellationToken);
+
+        try
+        {
+            return await SendCoreAsync(
+                request,
+                cancellationToken);
+        }
+        finally
+        {
+            ChildRequestGate.Release();
+        }
+    }
+
     private static NamedPipeClientStream CreateClientPipe()
     {
+        if (IsInstalledChild)
+        {
+            return new NamedPipeClientStream(
+                ".",
+                PipeProtocol.InstalledChildPipeName,
+                PipeAccessRights.ReadWrite |
+                PipeAccessRights.ReadPermissions |
+                PipeAccessRights.Synchronize,
+                PipeOptions.Asynchronous,
+                TokenImpersonationLevel.Identification,
+                HandleInheritability.None);
+        }
+
         if (!IsInstalledAdminLab)
         {
             return new NamedPipeClientStream(
@@ -118,7 +168,7 @@ public sealed class ServiceClient
     private static void VerifyServerOwner(
         NamedPipeClientStream pipe)
     {
-        if (!IsInstalledAdminLab)
+        if (!IsInstalled)
             return;
 
         var expectedOwner = new SecurityIdentifier(
@@ -138,12 +188,37 @@ public sealed class ServiceClient
         }
     }
 
+    public Task<ServiceResponse> SendProductionAsync(
+    string command,
+    string? token = null,
+    int offset = 0,
+    string? applicationPath = null,
+    ProductionSettings? settings = null,
+    CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new ServiceRequest(
+                PipeProtocol.Version,
+                command,
+                Profile: token is null
+
+                    ? null
+
+                    : new ProfileRequest(
+                        SessionToken: token),
+
+                ApplicationPath: applicationPath,
+                Offset: offset,
+                Settings: settings),
+            cancellationToken);
+    }
+
     public Task<ServiceResponse> ReadRulesAsync(
     string sessionToken,
     int offset,
     CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 ServiceCommands.ReadRules,
@@ -158,7 +233,7 @@ public sealed class ServiceClient
         ManagedApplicationRule rule,
         CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 ServiceCommands.SaveRule,
@@ -173,7 +248,7 @@ public sealed class ServiceClient
         string filePath,
         CancellationToken cancellationToken = default)
     {
-        return SendAsync(
+        return SendCoreAsync(
             new ServiceRequest(
                 PipeProtocol.Version,
                 ServiceCommands.RemoveRule,

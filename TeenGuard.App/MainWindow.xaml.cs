@@ -80,17 +80,27 @@ public partial class MainWindow : Window
             TrackingButton.Visibility =
                 Visibility.Collapsed;
 
-            TrackingStatusText.Text =
-                "Учёт времени пользовательской сессии " +
-                "ещё не подключён к службе.";
-
             StorageStatusText.Text =
-                "Для загрузки каталога войдите " +
-                "в родительский профиль.";
+                "Загрузка каталога из службы...";
 
             EmergencyModeStatusText.Text =
                 "Системное аварийное управление " +
                 "ещё не подключено.";
+
+            if (ServiceClient.IsInstalledChild)
+            {
+                ProfilesNavButton.Visibility =
+                    Visibility.Collapsed;
+
+                InitializeScreenTime();
+            }
+            else
+            {
+                TrackingStatusText.Text =
+                    "Ожидание пользовательской сессии.";
+            }
+
+            ApplyActiveProfile(null);
 
             _statusTimer.Start();
 
@@ -242,6 +252,20 @@ public partial class MainWindow : Window
 
             ShowOnline(response.DraftSaved);
 
+            if (ServiceClient.IsInstalledAdminLab &&
+                response.State is ProductionState state)
+            {
+                TrackingStatusText.Text =
+                    state.TrackingConnected
+
+                        ? "Пользовательский учёт времени подключён."
+
+                        : "Пользовательский учёт времени не подключён.";
+
+                BackupStatusText.Text =
+                    state.BackupStatus;
+            }
+
             await RefreshActiveSessionAsync();
 
             if (_closed || _profilesOpen)
@@ -278,7 +302,7 @@ public partial class MainWindow : Window
     private void ShowOnline(bool draftSaved)
     {
         ServiceModeText.Text =
-            ServiceClient.IsInstalledAdminLab
+            IsRemoteCatalog
 
                 ? "Системная служба Windows"
 
@@ -323,6 +347,22 @@ public partial class MainWindow : Window
         SetupButton.Visibility = draftSaved
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+        if (ServiceClient.IsInstalledChild)
+        {
+            ConnectionTitle.Text =
+                "TEENGUARD подключён";
+
+            ConnectionDetails.Text =
+                "Пользовательский режим. " +
+                "Доступны лимиты и статистика.";
+
+            SetupButton.Visibility =
+                Visibility.Collapsed;
+
+            SetupStateText.Text =
+                "Пользовательский профиль";
+        }
     }
 
     private void ShowOffline()
@@ -361,6 +401,17 @@ public partial class MainWindow : Window
 
         SetupButton.Content =
             "Первоначальная настройка";
+
+        if (IsRemoteCatalog)
+        {
+            TrackingStatusText.Text =
+                "Учёт через службу недоступен.";
+
+            StorageStatusText.Text =
+                "Каталог службы недоступен.";
+
+            StatisticsNavButton.IsEnabled = false;
+        }
     }
 
     private void ShowConnectionError(string message)
@@ -392,6 +443,16 @@ public partial class MainWindow : Window
 
     private async Task RefreshActiveSessionAsync()
     {
+        if (ServiceClient.IsInstalledChild)
+        {
+            ApplyActiveProfile(null);
+
+            await RefreshViewCatalogAsync(
+                usageOnly: false);
+
+            return;
+        }
+
         string? token = _sessionToken;
 
         ServiceResponse response =
@@ -424,6 +485,18 @@ public partial class MainWindow : Window
             !response.Success ||
             response.Profile?.VerifiedProfile is null)
         {
+            if (IsRemoteCatalog &&
+                string.IsNullOrEmpty(token) &&
+                response.Success)
+            {
+                ApplyActiveProfile(null);
+
+                await RefreshViewCatalogAsync(
+                    usageOnly: false);
+
+                return;
+            }
+
             ClearSession();
 
             return;
@@ -445,6 +518,13 @@ public partial class MainWindow : Window
 
         ApplyActiveProfile(
             response.Profile.VerifiedProfile);
+
+        if (IsRemoteCatalog &&
+            _remoteCatalogToken == token)
+        {
+            await RefreshViewCatalogAsync(
+                usageOnly: true);
+        }
     }
 
     private void ApplyActiveProfile(
@@ -502,10 +582,19 @@ public partial class MainWindow : Window
             _canEdit && !_remoteCatalogBusy;
 
         JournalNavButton.IsEnabled =
-            _canEdit && !IsRemoteCatalog;
+            _canEdit && !_closing;
 
         SettingsNavButton.IsEnabled =
-            _canEdit && !_closing && !IsRemoteCatalog;
+            _canEdit && !_closing;
+
+        if (IsRemoteCatalog)
+        {
+            StatisticsNavButton.IsEnabled =
+                !_closing &&
+                (_remoteViewReady ||
+                 (_sessionToken is not null &&
+                  _remoteCatalogToken == _sessionToken));
+        }
 
         EnforcementPreviewButton.IsEnabled =
             _canEdit &&
@@ -696,6 +785,9 @@ public partial class MainWindow : Window
     object sender,
     RoutedEventArgs e)
     {
+        if (ServiceClient.IsInstalledChild)
+            return;
+
         if (_remoteCatalogBusy)
             return;
 

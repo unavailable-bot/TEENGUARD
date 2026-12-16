@@ -777,6 +777,119 @@ public sealed class ApplicationStore
             ("$ticks", app.UsedTicks));
     }
 
+    public StoredApplication? RecordUsage(
+    string filePath,
+    DateTime localNow,
+    TimeSpan elapsed)
+    {
+        if (elapsed < TimeSpan.Zero ||
+            elapsed > ScreenTimePolicy.MaxSampleGap)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(elapsed));
+        }
+
+        DateOnly day =
+            DateOnly.FromDateTime(localNow);
+
+        StoredApplication? app = Load(day)
+            .FirstOrDefault(x =>
+                x.ControlEnabled &&
+                string.Equals(
+                    x.FilePath,
+                    filePath,
+                    StringComparison.OrdinalIgnoreCase));
+
+        if (app is null)
+            return null;
+
+        long ticks = checked(
+            app.UsedTicks + elapsed.Ticks);
+
+        DailyBlockWindow? window = null;
+
+        if (app.BlockStart is TimeOnly start &&
+            app.BlockEnd is TimeOnly end)
+        {
+            window = new DailyBlockWindow(start, end);
+        }
+
+        var rule = new AppRule(
+            app.ControlEnabled,
+            app.ManualBlocked,
+            TimeSpan.FromMinutes(app.LimitMinutes),
+            window);
+
+        RuleDecision decision = RuleEngine.Evaluate(
+            rule,
+            TimeSpan.FromTicks(ticks),
+            TimeOnly.FromDateTime(localNow));
+
+        StoredApplication updated = app with
+        {
+            UsageDay = day,
+            UsedTicks = ticks,
+            Reason = decision.Reason
+        };
+
+        using var connection = Open();
+
+        using var transaction =
+            connection.BeginTransaction();
+
+        string key = Key(app.FilePath);
+
+        SaveUsage(
+            connection,
+            transaction,
+            updated,
+            key);
+
+        Execute(
+            connection,
+            transaction,
+            """
+        UPDATE applications
+        SET reason = $reason
+        WHERE path_key = $key
+          AND active = 1
+          AND reason <> $reason;
+        """,
+            ("$key", key),
+            ("$reason", decision.Reason.ToString()));
+
+        transaction.Commit();
+
+        return updated;
+    }
+
+    public void PruneHistory(DateOnly today)
+    {
+        using var connection = Open();
+
+        using var transaction =
+            connection.BeginTransaction();
+
+        Execute(
+            connection,
+            transaction,
+            """
+        DELETE FROM daily_usage
+        WHERE day < $cutoff;
+
+        DELETE FROM event_log
+        WHERE created_utc <
+            strftime(
+                '%Y-%m-%dT%H:%M:%fZ',
+                'now',
+                '-30 days'
+            );
+        """,
+            ("$cutoff", DayText(today.AddDays(-29))));
+
+        transaction.Commit();
+    }
+
     // ==================== STATISTICS ====================
 
     public IReadOnlyList<UsageStatistics> ReadStatistics(

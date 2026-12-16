@@ -78,6 +78,15 @@ else
 
     builder.Services
         .AddHostedService<Worker>();
+
+    if (adminLab)
+    {
+        builder.Services
+            .AddHostedService<ChildPipeWorker>();
+
+        builder.Services
+            .AddHostedService<CatalogMaintenanceWorker>();
+    }
 }
 
 using IHost host = builder.Build();

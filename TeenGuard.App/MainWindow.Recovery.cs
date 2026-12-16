@@ -125,6 +125,13 @@ public partial class MainWindow
         object sender,
         RoutedEventArgs e)
     {
+        if (IsRemoteCatalog)
+        {
+            await OpenRemoteSettingsAsync();
+
+            return;
+        }
+
         if (!_canEdit ||
             _closing ||
             _settingsWindow is not null ||
