@@ -47,6 +47,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        var version = typeof(MainWindow)
+            .Assembly
+            .GetName()
+            .Version;
+
+        Title = $"TEENGUARD — Alpha {version?.ToString(3)}";
+
         _viewModel = new MainViewModel();
 
         DataContext = _viewModel;
@@ -254,18 +261,21 @@ public partial class MainWindow : Window
 
             ShowOnline(response.DraftSaved);
 
-            if (ServiceClient.IsInstalledAdminLab &&
+            if (IsRemoteCatalog &&
                 response.State is ProductionState state)
             {
-                TrackingStatusText.Text =
-                    state.TrackingConnected
+                if (ServiceClient.IsInstalledAdminLab)
+                {
+                    TrackingStatusText.Text =
+                        state.TrackingConnected
 
-                        ? "Пользовательский учёт времени подключён."
+                            ? "Пользовательский учёт времени подключён."
 
-                        : "Пользовательский учёт времени не подключён.";
+                            : "Пользовательский учёт времени не подключён.";
 
-                BackupStatusText.Text =
-                    state.BackupStatus;
+                    BackupStatusText.Text =
+                        state.BackupStatus;
+                }
 
                 ApplyProductionEmergencyState(state);
             }

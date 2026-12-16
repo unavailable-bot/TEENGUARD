@@ -405,7 +405,8 @@ public sealed partial class ServiceRuleStore
                         PipeProtocol.Version,
                         true,
                         "Служба подключена.",
-                        true);
+                        true,
+                        State: ReadState());
 
                 case ServiceCommands.ReadViewRules:
 
