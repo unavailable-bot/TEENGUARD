@@ -39,6 +39,7 @@
         </StandardDirectory>
 
         <StandardDirectory Id="ProgramMenuFolder"/>
+		<StandardDirectory Id="DesktopFolder"/>
 
         <!-- ================= FEATURES ================= -->
 
@@ -75,6 +76,16 @@
                         Arguments="--installed-admin"
                         WorkingDirectory="APPDIR"
                         Advertise="no"
+						Icon="TGApp.exe"
+						IconIndex="0"/>
+						
+					<Shortcut
+						Id="DesktopApplicationShortcut"
+						Directory="DesktopFolder"
+						Name="TEENGUARD"
+						Arguments="--installed-admin"
+						WorkingDirectory="APPDIR"
+						Advertise="no"
 						Icon="TGApp.exe"
 						IconIndex="0"/>
 
